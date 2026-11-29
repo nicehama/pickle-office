@@ -217,6 +217,23 @@ export type PushResult = {
   error?: string;
 };
 
+/** 푸시 서비스가 늦게 응답해도 채팅 저장 응답이 묶이지 않도록 시간을 제한합니다. */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("push_timeout")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
 /**
  * 등록된 구독자에게 웹 푸시를 보냅니다.
  * - excludeClientIds: 지금 알림을 만들게 한 브라우저(자기 자신)에게는 보내지 않습니다.
@@ -244,10 +261,13 @@ export async function sendWebPush(
     if (owners.size && rec.owner && owners.has(rec.owner)) continue;
     if (opts.onlyClientId && rec.clientId !== opts.onlyClientId) continue;
     try {
-      await webpush.sendNotification(rec.subscription as webpush.PushSubscription, JSON.stringify(payload), {
-        TTL: 60 * 60,
-        urgency: "high",
-      });
+      await withTimeout(
+        webpush.sendNotification(rec.subscription as webpush.PushSubscription, JSON.stringify(payload), {
+          TTL: 60 * 60,
+          urgency: "high",
+        }),
+        6000,
+      );
       sent += 1;
     } catch (err: any) {
       const code = Number(err?.statusCode ?? 0);
