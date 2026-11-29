@@ -149,6 +149,15 @@ DELETE /api/tasks?id=t-new-...    # 업무 삭제(점검 정리용)
 `POST`는 `notify: false`를 함께 보내면 알림 메시지를 만들지 않습니다. `OFFICE_WEBHOOK_URL`이
 설정돼 있으면 같은 내용이 웹훅으로도 나가 셋톡·슬랙 같은 외부 채널에 바로 전달할 수 있습니다.
 
+### 저장소 상태 점검
+
+```http
+GET /api/health
+```
+
+`mode`(supabase/memory)와 `env`(URL·키 설정 여부), 테이블별 응답을 돌려줍니다. Supabase 환경변수를
+넣은 뒤 테이블 이름·권한이 맞는지 확인할 때 쓰세요.
+
 ### 점검용 글 삭제
 
 ```http
