@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { STAFF, StaffId } from "@/lib/data";
+import { StaffId } from "@/lib/data";
+import { useOffice } from "@/lib/store";
 import { Avatar, Chip, GhostButton, PrimaryButton, inputClass } from "./ui";
 
 const TEMPLATES = [
@@ -21,6 +22,7 @@ export default function DispatchModal({
 }) {
   const [text, setText] = useState("");
   const [target, setTarget] = useState<StaffId | "all">("all");
+  const staff = useOffice((s) => s.staff);
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export default function DispatchModal({
           >
             👥 전체
           </button>
-          {STAFF.map((s) => (
+          {staff.map((s) => (
             <button
               key={s.id}
               type="button"
@@ -142,7 +144,7 @@ export default function DispatchModal({
           <div className="mt-2 flex items-center gap-1.5 rounded-2xl bg-rose-50 px-2.5 py-2">
             <Avatar id={target} size={20} />
             <span className="text-[10.5px] text-rose-700">
-              {STAFF.find((s) => s.id === target)?.name} 님이 이 지시를 바로 확인합니다.
+              {staff.find((s) => s.id === target)?.name} 님이 이 지시를 바로 확인합니다.
             </span>
           </div>
         ) : null}

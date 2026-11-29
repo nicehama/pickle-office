@@ -6,8 +6,7 @@ import {
   Msg,
   ROOMS,
   ROOM_BY_ID,
-  STAFF,
-  STAFF_BY_ID,
+  Staff,
   TaskStatus,
 } from "@/lib/data";
 import { fmtTime } from "@/lib/format";
@@ -21,9 +20,9 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
-function renderText(text: string) {
+function renderText(text: string, staff: Staff[]) {
   if (!text) return null;
-  const names = STAFF.map((s) => s.name).join("|");
+  const names = staff.map((s) => s.name).join("|");
   const parts = text.split(new RegExp(`(@(?:${names}))`, "g"));
   return parts.map((part, i) =>
     part.startsWith("@") ? (
@@ -36,7 +35,7 @@ function renderText(text: string) {
   );
 }
 
-function MessageRow({ msg }: { msg: Msg }) {
+function MessageRow({ msg, staff }: { msg: Msg; staff: Staff[] }) {
   const mine = msg.from === "suho";
 
   if (msg.system) {
@@ -54,8 +53,8 @@ function MessageRow({ msg }: { msg: Msg }) {
       <Avatar id={msg.from} size={34} ring />
       <div className={`min-w-0 max-w-[82%] ${mine ? "items-end text-right" : ""} flex flex-col`}>
         <div className={`mb-1 flex items-center gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
-          <span className="text-[12px] font-bold text-ink/85">{staffName(msg.from)}</span>
-          <span className="text-[10.5px] text-muted">{staffTitle(msg.from)}</span>
+          <span className="text-[12px] font-bold text-ink/85">{staffName(msg.from, staff)}</span>
+          <span className="text-[10.5px] text-muted">{staffTitle(msg.from, staff)}</span>
           <span className="text-[10.5px] text-muted/70">{fmtTime(msg.at)}</span>
         </div>
         <div
@@ -65,7 +64,7 @@ function MessageRow({ msg }: { msg: Msg }) {
               : "rounded-tl-md border border-line/80 bg-white text-ink/90"
           }`}
         >
-          {msg.text ? <p className="whitespace-pre-wrap break-words">{renderText(msg.text)}</p> : null}
+          {msg.text ? <p className="whitespace-pre-wrap break-words">{renderText(msg.text, staff)}</p> : null}
           {msg.task ? (
             <div className="mt-2 rounded-xl border border-line bg-[#FCF8F1] p-2.5">
               <div className="flex items-center gap-1.5">
@@ -74,7 +73,7 @@ function MessageRow({ msg }: { msg: Msg }) {
               </div>
               <p className="mt-1.5 text-[12.5px] font-bold text-ink">{msg.task.title}</p>
               <p className="mt-0.5 text-[11px] text-muted">
-                담당 {STAFF_BY_ID[msg.task.assignee]?.name ?? msg.task.assignee}
+                담당 {staff.find((s) => s.id === msg.task!.assignee)?.name ?? msg.task.assignee}
                 {msg.task.due ? ` · ${msg.task.due}` : ""}
               </p>
             </div>
@@ -97,6 +96,7 @@ export default function MeetingRooms({
   onOpenApi: () => void;
 }) {
   const messagesMap = useOffice((s) => s.messages);
+  const staff = useOffice((s) => s.staff);
   const sendMessage = useOffice((s) => s.sendMessage);
   const setServerId = useOffice((s) => s.setServerId);
   const mergeServerMessages = useOffice((s) => s.mergeServerMessages);
@@ -109,7 +109,7 @@ export default function MeetingRooms({
   const [mode, setMode] = useState<"memory" | "supabase" | "unknown">("unknown");
   const [taskOpen, setTaskOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
-  const [taskAssignee, setTaskAssignee] = useState<keyof typeof STAFF_BY_ID>("jay");
+  const [taskAssignee, setTaskAssignee] = useState<string>("jay");
   const [taskDue, setTaskDue] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -121,6 +121,16 @@ export default function MeetingRooms({
       })),
     [],
   );
+
+  // 전체 지휘실·라운지는 새로 추가한 멤버까지 함께 표시합니다.
+  const memberIds = useMemo(
+    () =>
+      room.id === "all" || room.id === "lounge"
+        ? staff.map((s) => s.id)
+        : room.members.filter((m) => m === "suho" || staff.some((s) => s.id === m)),
+    [room.id, room.members, staff],
+  );
+  const extraMembers = Math.max(0, memberIds.length - 5);
 
   useEffect(() => {
     const el = scroller.current;
@@ -180,7 +190,7 @@ export default function MeetingRooms({
       : undefined;
     if (!text && !task) return;
 
-    const mentions = STAFF.filter((s) => text.includes(`@${s.name}`)).map((s) => s.id);
+    const mentions = staff.filter((s) => text.includes(`@${s.name}`)).map((s) => s.id);
     const localId = sendMessage({ room: room.id, from: "suho", text, mentions, task });
     setValue("");
     setTaskTitle("");
@@ -309,9 +319,14 @@ export default function MeetingRooms({
               <p className="truncate text-[11px] text-muted">{room.desc}</p>
             </div>
             <div className="hidden items-center -space-x-1.5 sm:flex">
-              {room.members.slice(0, 4).map((m) => (
+              {memberIds.slice(0, 5).map((m) => (
                 <Avatar key={m} id={m} size={24} ring />
               ))}
+              {extraMembers > 0 ? (
+                <span className="ml-2 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-muted ring-1 ring-line">
+                  +{extraMembers}
+                </span>
+              ) : null}
             </div>
             <button
               type="button"
@@ -333,7 +348,7 @@ export default function MeetingRooms({
                 <p className="text-[12.5px] text-muted">아직 대화가 없습니다. 첫 지시를 남겨 보세요.</p>
               </div>
             ) : (
-              messages.map((m) => <MessageRow key={m.id} msg={m} />)
+              messages.map((m) => <MessageRow key={m.id} msg={m} staff={staff} />)
             )}
             </div>
             <div className="pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-paper to-transparent" />
@@ -343,7 +358,7 @@ export default function MeetingRooms({
           <div className="border-t border-line/70 bg-paper px-3 pb-3 pt-2.5">
             <div className="mb-2 flex flex-wrap items-center gap-1">
               <span className="text-[10.5px] font-semibold text-muted">멘션</span>
-              {STAFF.map((s) => (
+              {staff.map((s) => (
                 <button
                   key={s.id}
                   type="button"
@@ -377,10 +392,10 @@ export default function MeetingRooms({
                 <select
                   className={`${inputClass} !py-2 !text-[12.5px]`}
                   value={taskAssignee}
-                  onChange={(e) => setTaskAssignee(e.target.value as keyof typeof STAFF_BY_ID)}
+                  onChange={(e) => setTaskAssignee(e.target.value)}
                   aria-label="담당 비서"
                 >
-                  {STAFF.map((s) => (
+                  {staff.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} · {s.title}
                     </option>

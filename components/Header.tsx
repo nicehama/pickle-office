@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fmtClock, fmtDateLong } from "@/lib/format";
-import { STAFF } from "@/lib/data";
+import { useOffice } from "@/lib/store";
 import { GhostButton } from "./ui";
 
 export function LiveClock({ className = "" }: { className?: string }) {
@@ -38,6 +38,7 @@ export function LiveClock({ className = "" }: { className?: string }) {
 }
 
 export default function Header({ onDispatch }: { onDispatch: () => void }) {
+  const staff = useOffice((s) => s.staff);
   return (
     <header className="pt-6 sm:pt-9">
       <div className="flex items-start justify-between gap-3">
@@ -61,7 +62,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
               </span>
             </div>
             <p className="mt-0.5 truncate text-[12px] text-muted sm:text-[13.5px]">
-              이수호 대표님 전용 · 비서 5명이 함께하는 사내 협업 공간
+              이수호 대표님 전용 · AI 비서·직원 {staff.length}명이 함께하는 사내 협업 공간
             </p>
           </div>
         </div>
@@ -70,7 +71,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-bold text-sage-700 shadow-office">
               <span className="inline-block h-2 w-2 animate-pulseSoft rounded-full bg-[#6FA96B]" />
-              비서 {STAFF.length}명 가동 중
+              AI 비서·직원 {staff.length}명 가동 중
             </span>
             <LiveClock />
           </div>
@@ -87,7 +88,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
       <div className="mt-3 flex flex-wrap items-center gap-2 sm:hidden">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11.5px] font-bold text-sage-700 shadow-office">
           <span className="inline-block h-2 w-2 animate-pulseSoft rounded-full bg-[#6FA96B]" />
-          비서 {STAFF.length}명 가동 중
+          AI 비서·직원 {staff.length}명 가동 중
         </span>
         <LiveClock />
         <GhostButton onClick={onDispatch} className="ml-auto !min-h-[36px] !px-3 !py-1.5 !text-[11.5px]">

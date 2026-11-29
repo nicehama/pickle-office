@@ -11,7 +11,7 @@ import AiLimits from "@/components/AiLimits";
 import MemoPad from "@/components/MemoPad";
 import DispatchModal from "@/components/DispatchModal";
 import ApiSpecModal from "@/components/ApiSpecModal";
-import { ROOMS, StaffId, STAFF } from "@/lib/data";
+import { ROOMS, StaffId } from "@/lib/data";
 import { useOffice } from "@/lib/store";
 
 export default function Home() {
@@ -22,6 +22,7 @@ export default function Home() {
   const [toast, setToast] = useState<string | null>(null);
 
   const tasks = useOffice((s) => s.tasks);
+  const staff = useOffice((s) => s.staff);
   const sendMessage = useOffice((s) => s.sendMessage);
   const setServerId = useOffice((s) => s.setServerId);
 
@@ -54,7 +55,7 @@ export default function Home() {
 
   const handleDispatch = useCallback(
     (text: string, target: StaffId | "all") => {
-      const name = target === "all" ? null : STAFF.find((s) => s.id === target)?.name;
+      const name = target === "all" ? null : staff.find((s) => s.id === target)?.name;
       const body = name ? `@${name} ${text}` : text;
       const mentions: StaffId[] = target === "all" ? [] : [target];
       const localId = sendMessage({ room: "all", from: "suho", text: body, mentions });
@@ -76,7 +77,7 @@ export default function Home() {
       setToast(name ? `${name} 님에게 지시를 남겼습니다` : "전체 지휘실에 지시를 남겼습니다");
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [sendMessage, setServerId],
+    [sendMessage, setServerId, staff],
   );
 
   return (
@@ -97,7 +98,7 @@ export default function Home() {
 
       <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 px-1 pt-4 text-[10.5px] text-muted">
         <span>수호 비서실 · 대표실 · 지휘실 · 대회의실 · 부서 오피스 · 라운지</span>
-        <span>클레이 3D 오피스 · 비서 5명 가동 중</span>
+        <span>클레이 3D 오피스 · AI 비서·직원 {staff.length}명 가동 중</span>
       </footer>
 
       <DispatchModal open={dispatchOpen} onClose={() => setDispatchOpen(false)} onSend={handleDispatch} />

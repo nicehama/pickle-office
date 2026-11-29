@@ -33,8 +33,8 @@ const ENDPOINTS = [
   {
     method: "POST",
     path: "/api/ping",
-    desc: "비서 한 명을 호출합니다.",
-    res: `{ "staff": "keyring" }`,
+    desc: "멤버 한 명을 호출합니다. 추가한 멤버는 name·dept를 함께 보냅니다.",
+    res: `{ "staff": "keyring" }  ·  { "staff": "custom-abc", "name": "홍길동", "dept": "마케팅실" }`,
   },
 ];
 
@@ -112,7 +112,7 @@ export default function ApiSpecModal({ open, onClose }: { open: boolean; onClose
           <div className="rounded-2xl border border-line bg-white p-3">
             <p className="text-[11.5px] font-bold text-ink">방 목록</p>
             <p className="mt-1 break-all font-mono text-[10.5px] text-muted">
-              all · ceo · lounge · studio · aircode · dev · nicehama · field · cjy · class
+              all · ceo · lounge · studio · aircode · dev · nicehama · field · cjy · class · creative · brand
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-white p-3">

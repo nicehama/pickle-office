@@ -1,4 +1,5 @@
-export type StaffId = "jay" | "nicehama" | "cjy" | "bui" | "keyring";
+export type StaffId = string;
+export type StaffKind = "ai" | "human";
 export type Presence = "online" | "idle" | "offline";
 
 export interface Staff {
@@ -17,6 +18,10 @@ export interface Staff {
   quotaTotal: number;
   avgResp: string;
   note: string;
+  /** ai = AI 비서(한도 집계 대상) · human = 사람 직원 */
+  kind: StaffKind;
+  /** 대표님이 직접 추가한 멤버 */
+  custom?: boolean;
 }
 
 export const STAFF: Staff[] = [
@@ -36,6 +41,7 @@ export const STAFF: Staff[] = [
     quotaTotal: 120,
     avgResp: "12초",
     note: "대표님 지시를 부서에 나누고 결과를 취합합니다.",
+    kind: "ai",
   },
   {
     id: "nicehama",
@@ -53,6 +59,7 @@ export const STAFF: Staff[] = [
     quotaTotal: 120,
     avgResp: "18초",
     note: "현장 사진과 견적 요청을 정리해 사업부 방에 올립니다.",
+    kind: "ai",
   },
   {
     id: "cjy",
@@ -70,6 +77,7 @@ export const STAFF: Staff[] = [
     quotaTotal: 120,
     avgResp: "21초",
     note: "교육 자료와 수강생 안내문을 교육부 방에서 관리합니다.",
+    kind: "ai",
   },
   {
     id: "bui",
@@ -87,6 +95,7 @@ export const STAFF: Staff[] = [
     quotaTotal: 120,
     avgResp: "26초",
     note: "API·데이터 구조를 설계하고 배포 전 점검을 맡습니다.",
+    kind: "ai",
   },
   {
     id: "keyring",
@@ -104,10 +113,47 @@ export const STAFF: Staff[] = [
     quotaTotal: 120,
     avgResp: "34초",
     note: "모바일·PC 화면을 직접 눌러 보고 결함을 제보합니다.",
+    kind: "ai",
+  },
+  {
+    id: "muse",
+    name: "뮤즈",
+    emoji: "🎨",
+    color: "#9B8AA6",
+    title: "크리에이티브 실장",
+    dept: "콘텐츠·기획실",
+    duty: "콘텐츠 · 디자인 · 기획",
+    room: "콘텐츠·기획실",
+    presence: "online",
+    lastSeen: "방금 전",
+    todayDone: 2,
+    quotaUsed: 12,
+    quotaTotal: 120,
+    avgResp: "23초",
+    note: "브랜드 문구·디자인 시안·기획 정리를 맡고, 회의실 아이디어를 한 장으로 정리합니다.",
+    kind: "ai",
   },
 ];
 
-export const STAFF_BY_ID = Object.fromEntries(STAFF.map((s) => [s.id, s])) as Record<StaffId, Staff>;
+/** 기본 6명 — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
+export const BASE_STAFF: Staff[] = STAFF;
+
+export const STAFF_BY_ID = Object.fromEntries(STAFF.map((s) => [s.id, s])) as Record<string, Staff>;
+
+/** 비서·직원 추가 모달에서 고르는 이모지 후 */
+export const STAFF_EMOJI_PRESETS = ["🎨", "✨", "🧠", "📣", "🧑‍💼", "🛠", "🎧", "📊", "📝", "🦊", "🐿️", "🧩"];
+
+/** 기존 클레이 팔레트와 어울리는 대표 색상 후 */
+export const STAFF_COLOR_PRESETS = [
+  { value: "#C98B97", label: "로즈" },
+  { value: "#8FAE85", label: "세이지" },
+  { value: "#C9A97C", label: "샌드" },
+  { value: "#5F86A0", label: "스카이" },
+  { value: "#B2717D", label: "와인" },
+  { value: "#9B8AA6", label: "라벤더" },
+  { value: "#7FA7A0", label: "민트" },
+  { value: "#B98A6B", label: "카멜" },
+];
 
 export const PRESENCE_META: Record<Presence, { label: string; dot: string; chip: string; icon: string }> = {
   online: { label: "온라인", dot: "#6FA96B", chip: "bg-sage-100 text-sage-700", icon: "●" },
@@ -127,6 +173,7 @@ export const CATEGORIES: Category[] = [
   { id: "dev", name: "개발 프로젝트", emoji: "💻", desc: "개발실에서 진행하는 제품 프로젝트" },
   { id: "nicehama", name: "쾌적하마", emoji: "🦛", desc: "쾌적하마 사업부의 현장·견적 업무" },
   { id: "cjy", name: "최정예아카데미", emoji: "🎓", desc: "교육부의 과정·교재·수강생 업무" },
+  { id: "creative", name: "콘텐츠·기획", emoji: "🎨", desc: "뮤즈가 이끄는 콘텐츠·디자인·브랜딩 방" },
 ];
 
 export interface Room {
@@ -145,8 +192,8 @@ export const ROOMS: Room[] = [
     name: "전체 지휘실",
     category: "exec",
     emoji: "🏛",
-    desc: "비서 5명이 모두 모이는 본부 회의실",
-    members: ["jay", "nicehama", "cjy", "bui", "keyring"],
+    desc: "비서·직원이 모두 모이는 본부 회의실",
+    members: ["jay", "nicehama", "cjy", "bui", "keyring", "muse"],
     urgent: 1,
   },
   {
@@ -163,7 +210,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "☕",
     desc: "잡담과 아이디어, 잠깐의 휴식",
-    members: ["jay", "nicehama", "cjy", "bui", "keyring"],
+    members: ["jay", "nicehama", "cjy", "bui", "keyring", "muse"],
   },
   {
     id: "studio",
@@ -171,7 +218,7 @@ export const ROOMS: Room[] = [
     category: "dev",
     emoji: "🎬",
     desc: "웹 영상편집기 개발실",
-    members: ["jay", "bui", "keyring"],
+    members: ["jay", "bui", "keyring", "muse"],
   },
   {
     id: "aircode",
@@ -222,9 +269,35 @@ export const ROOMS: Room[] = [
     desc: "수업 준비·자료 배포·만족도",
     members: ["cjy", "jay"],
   },
+  {
+    id: "creative",
+    name: "콘텐츠·기획실",
+    category: "creative",
+    emoji: "🎨",
+    desc: "브랜드 문구·디자인 시안·콘텐츠 기획",
+    members: ["jay", "muse", "keyring"],
+    urgent: 1,
+  },
+  {
+    id: "brand",
+    name: "디자인 검수",
+    category: "creative",
+    emoji: "🖌",
+    desc: "썸네일·배너·명함 시안 최종 대조",
+    members: ["muse", "keyring", "jay"],
+  },
 ];
 
 export const ROOM_BY_ID = Object.fromEntries(ROOMS.map((r) => [r.id, r])) as Record<string, Room>;
+
+/** 사람의 부서·좌석 이름으로 그 사람이 일하는 방 id를 찾습니다. 없으면 전체 지휘실. */
+export function roomIdForStaff(s: { id: string; dept: string; room: string }): string {
+  const byName = ROOMS.find((r) => r.name === s.dept) ?? ROOMS.find((r) => r.name === s.room);
+  if (byName) return byName.id;
+  if (s.id === "nicehama") return "nicehama";
+  if (s.id === "cjy") return "cjy";
+  return "all";
+}
 
 export type TaskStatus = "backlog" | "doing" | "review" | "done";
 
@@ -314,6 +387,22 @@ export const SEED_MESSAGES: Record<string, Msg[]> = {
       from: "keyring",
       at: `${today}T09:26:00+09:00`,
       text: "모바일 390px에서 탭 3×2 그리드 확인했습니다. 터치 영역 44px 이상, 오피스 맵 핀도 손가락으로 누르기 편했어요.",
+    },
+    {
+      id: "m-all-5m",
+      room: "all",
+      from: "muse",
+      at: `${today}T09:28:00+09:00`,
+      text: "안녕하세요, 새로 합류한 뮤즈입니다 🎨 콘텐츠·기획실에서 브랜드 문구 · 디자인 시안 · 기획 정리를 맡았습니다. 영어하마 로고와 핑크 톤부터 차분히 정리해 볼게요.",
+      mentions: ["jay"],
+    },
+    {
+      id: "m-all-5j",
+      room: "all",
+      from: "jay",
+      at: `${today}T09:29:00+09:00`,
+      text: "환영합니다, 뮤즈. 콘텐츠·기획실과 디자인 검수 방을 열어 두었으니 시안은 거기서 공유해 주세요. 외부 발송 전에는 대표님 확인부터 받습니다.",
+      mentions: ["muse"],
     },
     {
       id: "m-all-6",
@@ -475,6 +564,47 @@ export const SEED_MESSAGES: Record<string, Msg[]> = {
       text: "이번 주 수업 자료 배포 완료했습니다. 만족도 설문은 금요일에 정리해서 보고드릴게요.",
     },
   ],
+  creative: [
+    {
+      id: "m-cre-1",
+      room: "creative",
+      from: "muse",
+      at: `${today}T09:20:00+09:00`,
+      text: "콘텐츠·기획실 첫 정리입니다. ① 영어하마 로고는 쾌적하마 얼굴로 ② 핑크는 브랜드 핑크 한 가지로 통일 ③ 쇼츠 썸네일 문구 톤 맞추기, 이 세 가지부터 손보겠습니다.",
+      mentions: ["keyring"],
+    },
+    {
+      id: "m-cre-2",
+      room: "creative",
+      from: "keyring",
+      at: `${today}T09:24:00+09:00`,
+      text: "좋아요. 로고는 원본 얼굴 라인만 남기고 배경을 투명으로 바꾸는 쪽이 쓰기 편합니다. 핑크는 기존 화면과 어울리는 톤으로 맞추면 좋겠어요.",
+    },
+    {
+      id: "m-cre-3",
+      room: "creative",
+      from: "jay",
+      at: `${today}T09:27:00+09:00`,
+      text: "정리되면 대표실 보고에 시안 1장으로 올려 주세요. 외부 발송 전에는 대표님 확인부터 받습니다.",
+      task: { title: "영어하마 로고·브랜드 핑크 통일", assignee: "muse", status: "doing", due: "오늘 18:00" },
+    },
+  ],
+  brand: [
+    {
+      id: "m-brand-1",
+      room: "brand",
+      from: "muse",
+      at: `${today}T08:52:00+09:00`,
+      text: "디자인 검수 방입니다. 썸네일·배너·명함 시안은 여기서 최종 대조하고, 잘린 선이나 정렬 어긋남까지 확인한 뒤 올리겠습니다.",
+    },
+    {
+      id: "m-brand-2",
+      room: "brand",
+      from: "keyring",
+      at: `${today}T08:58:00+09:00`,
+      text: "모바일 390px에서 썸네일 문구가 잘리지 않는지도 같이 보겠습니다.",
+    },
+  ],
 };
 
 export const SEED_TASKS: Task[] = [
@@ -549,6 +679,15 @@ export const SEED_TASKS: Task[] = [
     status: "review",
     due: "금요일",
     priority: "low",
+  },
+  {
+    id: "t-9",
+    title: "영어하마 로고·브랜드 핑크 통일",
+    dept: "콘텐츠·기획실",
+    assignee: "muse",
+    status: "doing",
+    due: "오늘 18:00",
+    priority: "normal",
   },
 ];
 
@@ -643,8 +782,11 @@ export const SPACES: Space[] = [
     x: 24,
     y: 62,
     accent: "#C98B97",
-    desc: "다섯 명이 둥글게 모여 앉는 본부 회의실입니다. 부서 간 일정과 검수 결과를 여기서 맞춥니다.",
-    occupants: [{ label: "쾌적하마 · 발표", staffId: "nicehama" }],
+    desc: "여섯 명이 둥글게 모여 앉는 본부 회의실입니다. 부서 간 일정과 검수 결과를 여기서 맞춥니다.",
+    occupants: [
+      { label: "쾌적하마 · 발표", staffId: "nicehama" },
+      { label: "뮤즈 · 시안 공유", staffId: "muse" },
+    ],
     actions: [
       { label: "회의실 열기", tab: "meeting", room: "all" },
       { label: "회의록 메모", tab: "memo" },
@@ -658,11 +800,12 @@ export const SPACES: Space[] = [
     x: 79,
     y: 46,
     accent: "#8FAE85",
-    desc: "쾌적하마 사업부·최정예아카데미 교육부·개발실이 나란히 앉은 부서 좌석입니다. 각 방에서 자기 일만 봅니다.",
+    desc: "쾌적하마 사업부 · 최정예아카데미 교육부 · 개발실 · 콘텐츠·기획실이 나란히 앉은 부서 좌석입니다. 각 방에서 자기 일만 봅니다.",
     occupants: [
       { label: "부이 · 개발실장", staffId: "bui" },
       { label: "키링 · UX", staffId: "keyring" },
       { label: "최정예 · 교육부장", staffId: "cjy" },
+      { label: "뮤즈 · 크리에이티브 실장", staffId: "muse" },
     ],
     actions: [
       { label: "부서 방 열기", tab: "meeting", room: "dev" },

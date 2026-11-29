@@ -3,13 +3,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  BASE_STAFF,
   ChatTask,
   Memo,
   Msg,
   SEED_MEMOS,
   SEED_MESSAGES,
   SEED_TASKS,
+  Staff,
   StaffId,
+  StaffKind,
   Task,
   TaskStatus,
 } from "./data";
@@ -23,14 +26,26 @@ export interface AddMessageInput {
   system?: boolean;
 }
 
+export interface AddStaffInput {
+  name: string;
+  kind: StaffKind;
+  title: string;
+  dept: string;
+  duty: string;
+  emoji: string;
+  color: string;
+}
+
 interface OfficeState {
   hydrated: boolean;
+  staff: Staff[];
   messages: Record<string, Msg[]>;
   tasks: Task[];
   memos: Memo[];
   pings: Record<string, number>;
   lastRoom: string;
   setHydrated: (v: boolean) => void;
+  addStaff: (input: AddStaffInput) => string;
   sendMessage: (input: AddMessageInput) => string;
   setServerId: (room: string, id: string, serverId: string) => void;
   mergeServerMessages: (room: string, msgs: Msg[]) => number;
@@ -55,12 +70,51 @@ export const useOffice = create<OfficeState>()(
   persist(
     (set, get) => ({
       hydrated: false,
+      staff: BASE_STAFF,
       messages: SEED_MESSAGES,
       tasks: SEED_TASKS,
       memos: SEED_MEMOS,
       pings: {},
       lastRoom: "all",
       setHydrated: (v) => set({ hydrated: v }),
+      addStaff: (input) => {
+        const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+        const name = input.name.trim().slice(0, 20);
+        const kind: StaffKind = input.kind === "human" ? "human" : "ai";
+        const dept = input.dept.trim().slice(0, 30) || "지휘실";
+        const title = input.title.trim().slice(0, 30) || (kind === "ai" ? "AI 비서" : "직원");
+        const person: Staff = {
+          id,
+          name: name || "새 멤버",
+          emoji: input.emoji || "🧩",
+          color: input.color || "#C9A97C",
+          title,
+          dept,
+          duty: input.duty.trim().slice(0, 60) || "담당 업무 미정",
+          room: dept,
+          presence: "online",
+          lastSeen: "방금 전",
+          todayDone: 0,
+          quotaUsed: 0,
+          quotaTotal: kind === "ai" ? 120 : 0,
+          avgResp: "—",
+          note:
+            kind === "ai"
+              ? `${dept}의 AI 비서로 새로 합류했습니다. 멘션으로 부르면 바로 확인합니다.`
+              : `${dept} 직원으로 새로 합류했습니다. 멘션과 업무 카드로 일을 나눕니다.`,
+          kind,
+          custom: true,
+        };
+        set((s) => ({ staff: [...s.staff, person] }));
+        get().sendMessage({
+          room: "all",
+          from: "jay",
+          system: true,
+          text: `✨ ${person.name} 님이 ${person.dept} · ${person.title}(으)로 합류했습니다.`,
+          mentions: [person.id],
+        });
+        return id;
+      },
       sendMessage: (input) => {
         const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const msg: Msg = {
@@ -144,6 +198,7 @@ export const useOffice = create<OfficeState>()(
       },
       resetDemo: () =>
         set({
+          staff: BASE_STAFF,
           messages: SEED_MESSAGES,
           tasks: SEED_TASKS,
           memos: SEED_MEMOS,
@@ -153,8 +208,14 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
+      version: 2,
       skipHydration: true,
+      migrate: (persisted: any) => {
+        // v1(비서 5명) 저장본에는 staff가 없습니다 → 기본 6명으로 채웁니다.
+        return { ...persisted, staff: persisted?.staff?.length ? persisted.staff : BASE_STAFF };
+      },
       partialize: (s) => ({
+        staff: s.staff,
         messages: s.messages,
         tasks: s.tasks,
         memos: s.memos,

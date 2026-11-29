@@ -1,14 +1,10 @@
 "use client";
 
-import { STAFF, STAFF_BY_ID } from "@/lib/data";
+import { useMemo, useState } from "react";
+import { Staff, roomIdForStaff } from "@/lib/data";
 import { useOffice } from "@/lib/store";
+import AddStaffModal from "./AddStaffModal";
 import { Avatar, Card, Chip, PrimaryButton, SectionHead, PresenceBadge } from "./ui";
-
-const DEPT_LINE = [
-  { name: "쾌적하마 사업부", lead: "nicehama", role: "사업부장 · 현장/견적" },
-  { name: "최정예아카데미 교육부", lead: "cjy", role: "교육부장 · 과정/교재" },
-  { name: "개발실", lead: "bui", role: "개발실장 · 아키텍처/API" },
-] as const;
 
 export default function StaffStatus({
   onToast,
@@ -17,28 +13,60 @@ export default function StaffStatus({
   onToast: (m: string) => void;
   onGoRoom: (room: string) => void;
 }) {
+  const staff = useOffice((s) => s.staff);
   const pings = useOffice((s) => s.pings);
   const ping = useOffice((s) => s.ping);
+  const [addOpen, setAddOpen] = useState(false);
+
+  const leader = staff.find((s) => s.id === "jay") ?? staff[0];
+  const aiCount = staff.filter((s) => s.kind === "ai").length;
+  const humanCount = staff.length - aiCount;
+
+  // 팀장을 뺀 나머지를 부서별로 묶어 조직도에 한 칸씩 그립니다.
+  const deptGroups = useMemo(() => {
+    const map = new Map<string, Staff[]>();
+    staff
+      .filter((s) => s.id !== leader?.id)
+      .forEach((s) => {
+        const key = s.dept || "지휘실";
+        map.set(key, [...(map.get(key) ?? []), s]);
+      });
+    return Array.from(map.entries()).map(([dept, members]) => ({
+      dept,
+      lead: members[0],
+      count: members.length,
+    }));
+  }, [staff, leader?.id]);
 
   return (
     <div>
       <SectionHead
         title="비서현황"
-        desc="대표님 아래 팀장, 그 아래 세 부서. 직책과 상태, 마지막으로 읽은 시각까지 한 화면에 정리했습니다."
+        desc={`대표님 아래 팀장, 그 아래 ${deptGroups.length}개 부서. 직책과 상태, 마지막으로 읽은 시각까지 한 화면에 정리했습니다.`}
+        right={
+          <PrimaryButton onClick={() => setAddOpen(true)} className="whitespace-nowrap !px-3.5 !text-[12.5px]">
+            <span aria-hidden>＋</span> 비서 / 직원 추가
+          </PrimaryButton>
+        }
       />
 
       {/* 조직도 */}
       <Card className="mb-3 p-3.5">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <Chip tone="rose">조직도</Chip>
-          <span className="text-[11px] text-muted">수호 대표님 → 제이 팀장 → 부서</span>
+          <span className="text-[11px] text-muted">
+            수호 대표님 → {leader?.name ?? "팀장"} 팀장 → 부서
+          </span>
+          <span className="ml-auto text-[10.5px] text-muted">
+            AI {aiCount}명{humanCount ? ` · 직원 ${humanCount}명` : ""}
+          </span>
         </div>
 
         <div className="flex flex-col items-center">
           <button
             type="button"
             onClick={() => onGoRoom("ceo")}
-            className="flex min-h-[56px] w-full max-w-[300px] items-center gap-2.5 rounded-2xl border border-sand-300/60 bg-sand-100/70 px-3 py-2 text-left transition hover:border-sand-500"
+            className="flex min-h-[56px] w-full max-w-[320px] items-center gap-2.5 rounded-2xl border border-sand-300/60 bg-sand-100/70 px-3 py-2 text-left transition hover:border-sand-500"
           >
             <Avatar id="suho" size={34} ring />
             <span className="min-w-0">
@@ -50,119 +78,137 @@ export default function StaffStatus({
 
           <span className="my-1 h-4 w-px bg-line" aria-hidden />
 
-          <button
-            type="button"
-            onClick={() => onGoRoom("all")}
-            className="flex min-h-[56px] w-full max-w-[300px] items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-left transition hover:border-rose-300"
-          >
-            <Avatar id="jay" size={34} ring />
-            <span className="min-w-0">
-              <span className="block text-[13px] font-bold text-ink">제이 · 팀장 👑</span>
-              <span className="block text-[10.5px] text-muted">지휘실 · 총괄 지휘</span>
-            </span>
-            <PresenceBadge presence={STAFF_BY_ID.jay.presence} />
-          </button>
+          {leader ? (
+            <button
+              type="button"
+              onClick={() => onGoRoom("all")}
+              className="flex min-h-[56px] w-full max-w-[320px] items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-left transition hover:border-rose-300"
+            >
+              <Avatar id={leader.id} size={34} ring />
+              <span className="min-w-0">
+                <span className="block text-[13px] font-bold text-ink">
+                  {leader.name} · {leader.title} 👑
+                </span>
+                <span className="block truncate text-[10.5px] text-muted">
+                  {leader.dept} · 총괄 지휘
+                </span>
+              </span>
+              <PresenceBadge presence={leader.presence} />
+            </button>
+          ) : null}
 
           <span className="my-1 h-4 w-px bg-line" aria-hidden />
 
-          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
-            {DEPT_LINE.map((d) => {
-              const s = STAFF_BY_ID[d.lead as keyof typeof STAFF_BY_ID];
-              return (
-                <button
-                  key={d.name}
-                  type="button"
-                  onClick={() => onGoRoom(d.lead === "nicehama" ? "nicehama" : d.lead === "cjy" ? "cjy" : "dev")}
-                  className="flex items-center gap-2 rounded-2xl border border-line bg-[#FCF8F1] px-2.5 py-2 text-left transition hover:border-rose-200"
-                >
-                  <Avatar id={s.id} size={26} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[11.5px] font-bold text-ink">{d.name}</span>
-                    <span className="block truncate text-[10px] text-muted">{d.role}</span>
+          <div className="grid w-full max-w-[860px] grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {deptGroups.map((d) => (
+              <button
+                key={d.dept}
+                type="button"
+                onClick={() => onGoRoom(roomIdForStaff(d.lead))}
+                className="flex items-center gap-2 rounded-2xl border border-line bg-[#FCF8F1] px-2.5 py-2 text-left transition hover:border-rose-200"
+              >
+                <Avatar id={d.lead.id} size={26} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11.5px] font-bold text-ink">{d.dept}</span>
+                  <span className="block truncate text-[10px] text-muted">
+                    {d.lead.title} · {d.count}명
                   </span>
-                </button>
-              );
-            })}
+                </span>
+                {d.count > 1 ? (
+                  <span className="text-[9.5px] font-bold text-muted/70">+{d.count - 1}</span>
+                ) : null}
+              </button>
+            ))}
           </div>
         </div>
       </Card>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        {STAFF.map((s) => (
-          <Card key={s.id} className="flex flex-col p-3.5">
-            <div className="flex items-start gap-2.5">
-              <Avatar id={s.id} size={42} ring />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1">
-                  <h3 className="truncate text-[14px] font-bold text-ink">{s.name}</h3>
-                  {s.id === "jay" ? <span aria-hidden>👑</span> : null}
-                  <span className="ml-auto">
-                    <PresenceBadge presence={s.presence} />
-                  </span>
+        {staff.map((s) => {
+          const percent = s.quotaTotal ? Math.round((s.quotaUsed / s.quotaTotal) * 100) : 0;
+          return (
+            <Card key={s.id} className="flex flex-col p-3.5">
+              <div className="flex items-start gap-2.5">
+                <Avatar id={s.id} size={42} ring />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <h3 className="truncate text-[14px] font-bold text-ink">{s.name}</h3>
+                    {s.id === "jay" ? <span aria-hidden>👑</span> : null}
+                    <span className="ml-auto shrink-0">
+                      <PresenceBadge presence={s.presence} />
+                    </span>
+                  </div>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11.5px] font-semibold text-rose-700">
+                    <span className="truncate">
+                      {s.title} · {s.dept}
+                    </span>
+                    <Chip tone={s.kind === "ai" ? "sage" : "sky"}>{s.kind === "ai" ? "AI" : "직원"}</Chip>
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted">{s.note}</p>
                 </div>
-                <p className="mt-0.5 text-[11.5px] font-semibold text-rose-700">
-                  {s.title} · {s.dept}
-                </p>
-                <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted">{s.note}</p>
               </div>
-            </div>
 
-            <dl className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-[#FCF8F1] p-2 text-[10.5px]">
-              <div>
-                <dt className="text-muted">지금 있는 곳</dt>
-                <dd className="font-semibold text-ink/80">{s.room}</dd>
-              </div>
-              <div>
-                <dt className="text-muted">마지막 읽음</dt>
-                <dd className="font-semibold text-ink/80">{s.lastSeen}</dd>
-              </div>
-              <div>
-                <dt className="text-muted">오늘 처리</dt>
-                <dd className="font-semibold text-ink/80">{s.todayDone}건</dd>
-              </div>
-              <div>
-                <dt className="text-muted">호출</dt>
-                <dd className="font-semibold text-ink/80">{pings[s.id] ?? 0}회</dd>
-              </div>
-            </dl>
+              <dl className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-[#FCF8F1] p-2 text-[10.5px]">
+                <div>
+                  <dt className="text-muted">지금 있는 곳</dt>
+                  <dd className="truncate font-semibold text-ink/80" title={s.room}>
+                    {s.room}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted">마지막 읽음</dt>
+                  <dd className="font-semibold text-ink/80">{s.lastSeen}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">오늘 처리</dt>
+                  <dd className="font-semibold text-ink/80">{s.todayDone}건</dd>
+                </div>
+                <div>
+                  <dt className="text-muted">호출</dt>
+                  <dd className="font-semibold text-ink/80">{pings[s.id] ?? 0}회</dd>
+                </div>
+              </dl>
 
-            <div className="mt-2.5 flex items-center gap-1.5">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F1E8DA]">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-200 to-rose-400"
-                  style={{ width: `${Math.min(100, Math.round((s.quotaUsed / s.quotaTotal) * 100))}%` }}
-                />
-              </div>
-              <span className="text-[9.5px] font-semibold text-muted">
-                한도 {Math.round((s.quotaUsed / s.quotaTotal) * 100)}%
-              </span>
-            </div>
+              {s.kind === "ai" ? (
+                <div className="mt-2.5 flex items-center gap-1.5">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#F1E8DA]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-rose-200 to-rose-400"
+                      style={{ width: `${Math.min(100, percent)}%` }}
+                    />
+                  </div>
+                  <span className="text-[9.5px] font-semibold text-muted">한도 {percent}%</span>
+                </div>
+              ) : (
+                <p className="mt-2.5 text-[9.5px] font-semibold text-muted">직원 계정 · AI 한도 집계 제외</p>
+              )}
 
-            <div className="mt-2.5 flex items-center gap-1.5">
-              <PrimaryButton
-                className="!min-h-[38px] flex-1 !px-2 !py-1.5 !text-[11.5px]"
-                onClick={() => {
-                  ping(s.id, s.name);
-                  onToast(`${s.name} 님을 호출했습니다 · 전체 지휘실에 남겼어요`);
-                  fetch("/api/ping", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ staff: s.id }),
-                  }).catch(() => {});
-                }}
-              >
-                <span aria-hidden>🔔</span> 호출하기
-              </PrimaryButton>
-              <button
-                type="button"
-                onClick={() => onGoRoom(s.id === "nicehama" ? "nicehama" : s.id === "cjy" ? "cjy" : s.id === "jay" ? "all" : "dev")}
-                className="min-h-[38px] rounded-full border border-line bg-white px-2.5 text-[11px] font-semibold text-ink/70 transition hover:border-rose-200 hover:text-rose-700"
-              >
-                방 열기
-              </button>
-            </div>
-          </Card>
-        ))}
+              <div className="mt-2.5 flex items-center gap-1.5">
+                <PrimaryButton
+                  className="!min-h-[38px] flex-1 !px-2 !py-1.5 !text-[11.5px]"
+                  onClick={() => {
+                    ping(s.id, s.name);
+                    onToast(`${s.name} 님을 호출했습니다 · 전체 지휘실에 남겼어요`);
+                    fetch("/api/ping", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ staff: s.id, name: s.name, dept: s.dept }),
+                    }).catch(() => {});
+                  }}
+                >
+                  <span aria-hidden>🔔</span> 호출하기
+                </PrimaryButton>
+                <button
+                  type="button"
+                  onClick={() => onGoRoom(roomIdForStaff(s))}
+                  className="min-h-[38px] rounded-full border border-line bg-white px-2.5 text-[11px] font-semibold text-ink/70 transition hover:border-rose-200 hover:text-rose-700"
+                >
+                  방 열기
+                </button>
+              </div>
+            </Card>
+          );
+        })}
       </div>
 
       <Card className="mt-3 p-3">
@@ -180,6 +226,14 @@ export default function StaffStatus({
           ))}
         </div>
       </Card>
+
+      <AddStaffModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onAdded={(name, kind) =>
+          onToast(`${name} 님을 ${kind === "ai" ? "AI 비서" : "직원"}로 추가했습니다 · 조직도·회의실·작업실에 반영됐어요`)
+        }
+      />
     </div>
   );
 }

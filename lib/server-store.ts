@@ -128,4 +128,6 @@ export const API_ROOMS = [
   "field",
   "cjy",
   "class",
+  "creative",
+  "brand",
 ];

@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { PRESENCE_META, Presence, STAFF_BY_ID } from "@/lib/data";
+import { PRESENCE_META, Presence, STAFF_BY_ID, Staff } from "@/lib/data";
+import { useOffice } from "@/lib/store";
 
 export function Card({
   children,
@@ -52,10 +53,11 @@ export function Avatar({
   ring?: boolean;
   className?: string;
 }) {
-  const staff = STAFF_BY_ID[id as keyof typeof STAFF_BY_ID];
+  const staff = useOffice((s) => s.staff);
+  const person = staff.find((p) => p.id === id) ?? STAFF_BY_ID[id as string];
   const isSuho = id === "suho";
-  const emoji = isSuho ? "👤" : staff?.emoji ?? "🤖";
-  const bg = isSuho ? "#F0E2C9" : staff?.color ?? "#D9D1C4";
+  const emoji = isSuho ? "👤" : person?.emoji ?? "🤖";
+  const bg = isSuho ? "#F0E2C9" : person?.color ?? "#D9D1C4";
   return (
     <span
       aria-hidden
@@ -75,15 +77,15 @@ export function Avatar({
   );
 }
 
-export function staffName(id: string): string {
+export function staffName(id: string, staff?: Staff[]): string {
   if (id === "suho") return "수호";
-  return STAFF_BY_ID[id as keyof typeof STAFF_BY_ID]?.name ?? id;
+  return staff?.find((s) => s.id === id)?.name ?? STAFF_BY_ID[id]?.name ?? id;
 }
 
-export function staffTitle(id: string): string {
+export function staffTitle(id: string, staff?: Staff[]): string {
   if (id === "suho") return "대표";
-  const s = STAFF_BY_ID[id as keyof typeof STAFF_BY_ID];
-  return s ? `${s.title} · ${s.dept}` : "봇";
+  const s = staff?.find((p) => p.id === id) ?? STAFF_BY_ID[id];
+  return s ? `${s.title} · ${s.dept}` : "멤버";
 }
 
 export function PresenceBadge({ presence, size = "sm" }: { presence: Presence; size?: "sm" | "md" }) {

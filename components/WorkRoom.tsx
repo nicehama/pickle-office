@@ -1,17 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { STAFF, STAFF_BY_ID, TASK_COLUMNS, Task, TaskStatus } from "@/lib/data";
+import { TASK_COLUMNS, Task, TaskStatus } from "@/lib/data";
 import { useOffice } from "@/lib/store";
 import { Avatar, Card, Chip, GhostButton, PrimaryButton, SectionHead, inputClass } from "./ui";
-
-const DEPTS = [
-  { label: "전체", value: "전체" },
-  { label: "지휘실", value: "지휘실" },
-  { label: "쾌적하마", value: "쾌적하마 사업부" },
-  { label: "최정예", value: "최정예아카데미 교육부" },
-  { label: "개발실", value: "개발실" },
-];
 
 const PRIORITY: Record<Task["priority"], { label: string; tone: "rose" | "sand" | "plain"; dot: string }> = {
   high: { label: "긴급", tone: "rose", dot: "#C98B97" },
@@ -25,6 +17,7 @@ function nextOf(status: TaskStatus): TaskStatus {
 
 export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) {
   const tasks = useOffice((s) => s.tasks);
+  const staff = useOffice((s) => s.staff);
   const moveTask = useOffice((s) => s.moveTask);
   const addTask = useOffice((s) => s.addTask);
   const deleteTask = useOffice((s) => s.deleteTask);
@@ -34,9 +27,17 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
   const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [newDept, setNewDept] = useState("지휘실");
-  const [assignee, setAssignee] = useState<keyof typeof STAFF_BY_ID>("jay");
+  const [assignee, setAssignee] = useState<string>("jay");
   const [due, setDue] = useState("");
   const [priority, setPriority] = useState<Task["priority"]>("normal");
+
+  // 부서 후보는 비셔 목록과 실제 업무에서 모읍니다(추가한 부서도 바로 선택 가능).
+  const deptOptions = useMemo(() => {
+    const set = new Set<string>(["지휘실"]);
+    staff.forEach((s) => s.dept && set.add(s.dept));
+    tasks.forEach((t) => t.dept && set.add(t.dept));
+    return ["전체", ...Array.from(set)];
+  }, [staff, tasks]);
 
   const filtered = useMemo(
     () => (dept === "전체" ? tasks : tasks.filter((t) => t.dept === dept)),
@@ -78,17 +79,17 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-white p-1">
-          {DEPTS.map((d) => (
+          {deptOptions.map((d) => (
             <button
-              key={d.value}
+              key={d}
               type="button"
-              onClick={() => setDept(d.value)}
-              aria-pressed={dept === d.value}
-              className={`min-h-[32px] rounded-xl px-2.5 text-[11.5px] font-bold transition ${
-                dept === d.value ? "bg-ink text-white" : "text-ink/60 hover:text-rose-700"
+              onClick={() => setDept(d)}
+              aria-pressed={dept === d}
+              className={`min-h-[32px] shrink-0 rounded-xl px-2.5 text-[11.5px] font-bold transition ${
+                dept === d ? "bg-ink text-white" : "text-ink/60 hover:text-rose-700"
               }`}
             >
-              {d.label}
+              {d === "전체" ? "전체" : d.replace("최정예아카데미 ", "").replace(" 사업부", "")}
             </button>
           ))}
         </div>
@@ -124,19 +125,21 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
               onChange={(e) => setNewDept(e.target.value)}
               aria-label="부서"
             >
-              {DEPTS.slice(1).map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
+              {deptOptions
+                .filter((d) => d !== "전체")
+                .map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
             </select>
             <select
               className={inputClass}
               value={assignee}
-              onChange={(e) => setAssignee(e.target.value as keyof typeof STAFF_BY_ID)}
+              onChange={(e) => setAssignee(e.target.value)}
               aria-label="담당 비서"
             >
-              {STAFF.map((s) => (
+              {staff.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -198,7 +201,7 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
                       <div className="mt-2 flex items-center gap-1.5">
                         <Avatar id={t.assignee} size={20} />
                         <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted">
-                          {STAFF_BY_ID[t.assignee]?.name} · {t.dept}
+                          {staff.find((s) => s.id === t.assignee)?.name ?? t.assignee} · {t.dept}
                         </span>
                         <button
                           type="button"
@@ -259,7 +262,7 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[12.5px] font-semibold text-ink">{t.title}</p>
                         <p className="truncate text-[10.5px] text-muted">
-                          {t.dept} · {STAFF_BY_ID[t.assignee]?.name} · {t.due}
+                          {t.dept} · {staff.find((s) => s.id === t.assignee)?.name ?? t.assignee} · {t.due}
                         </p>
                       </div>
                       <select

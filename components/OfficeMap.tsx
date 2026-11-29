@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SPACES } from "@/lib/data";
+import { useOffice } from "@/lib/store";
 import { Avatar, Card, Chip, GhostButton, PrimaryButton, SectionHead } from "./ui";
 import type { TabId } from "./TabNav";
 
@@ -15,13 +16,25 @@ export default function OfficeMap({
   onDispatch: () => void;
 }) {
   const [activeId, setActiveId] = useState<string>("command");
+  const staff = useOffice((s) => s.staff);
   const active = SPACES.find((s) => s.id === activeId) ?? SPACES[0];
+
+  // 부서 오피스에는 대표님이 추가한 멤버 좌석도 함께 표시합니다.
+  const occupants =
+    active.id === "dept"
+      ? [
+          ...active.occupants,
+          ...staff
+            .filter((s) => s.custom)
+            .map((s) => ({ label: `${s.name} · ${s.title}`, staffId: s.id })),
+        ]
+      : active.occupants;
 
   return (
     <div>
       <SectionHead
         title="오피스 맵"
-        desc="대표실 · 지휘실 · 대회의실 · 부서 오피스 · 라운지, 다섯 공간에서 다섯 명이 움직입니다."
+        desc={`대표실 · 지휘실 · 대회의실 · 부서 오피스 · 라운지, 다섯 공간에서 비서·직원 ${staff.length}명이 움직입니다.`}
         right={
           <PrimaryButton onClick={onDispatch} className="whitespace-nowrap !px-3.5 !text-[12.5px]">
             <span aria-hidden>🐻</span> 지휘실에서 지시하기
@@ -36,7 +49,7 @@ export default function OfficeMap({
               <source srcSet="/images/office-map.webp" type="image/webp" />
               <img
                 src="/images/office-map.png"
-                alt="클레이 3D 미니어처 사무실 — 대표실, 지휘실, 대회의실, 부서 오피스, 라운지와 비서 다섯 명"
+                alt="클레이 3D 미니어처 사무실 — 대표실, 지휘실, 대회의실, 부서 오피스, 라운지와 비서·직원들"
                 className="block w-full select-none"
                 draggable={false}
               />
@@ -95,10 +108,10 @@ export default function OfficeMap({
               <span aria-hidden>{active.emoji}</span>
               {active.name}
             </h3>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{active.desc}</p>
+            <p className="mt-1.5 break-keep text-[13px] leading-relaxed text-muted">{active.desc}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {active.occupants.map((o) => (
+              {occupants.map((o) => (
                 <span
                   key={o.label}
                   className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-1 text-[11.5px] font-semibold text-ink/75"
@@ -133,7 +146,7 @@ export default function OfficeMap({
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-3">
               <Chip tone="plain">🕘 {active.id === "lounge" ? "언제든" : "평일 09:00–18:00"}</Chip>
-              <Chip tone="plain">👥 {active.occupants.length}명</Chip>
+              <Chip tone="plain">👥 {occupants.length}명</Chip>
               <span className="ml-auto text-[10px] text-muted/80">핀을 눌러 공간을 바꿔 보세요</span>
             </div>
           </Card>

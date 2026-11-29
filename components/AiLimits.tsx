@@ -1,10 +1,10 @@
 "use client";
 
-import { STAFF, STAFF_BY_ID } from "@/lib/data";
+import { STAFF_BY_ID } from "@/lib/data";
 import { useOffice } from "@/lib/store";
 import { Avatar, Card, Chip, GhostButton, SectionHead } from "./ui";
 
-const SUCCESS: Record<string, number> = { jay: 99, nicehama: 98, cjy: 99, bui: 97, keyring: 98 };
+const SUCCESS: Record<string, number> = { jay: 99, nicehama: 98, cjy: 99, bui: 97, keyring: 98, muse: 98 };
 
 const RULES = [
   { icon: "🔔", title: "멘션 우선 알림", body: "나를 부른 글과 검수 요청만 알림으로 올리고, 나머지 논의는 배지로만 표시합니다." },
@@ -15,10 +15,13 @@ const RULES = [
 
 export default function AiLimits({ onToast }: { onToast: (m: string) => void }) {
   const pings = useOffice((s) => s.pings);
-  const used = STAFF.reduce((a, s) => a + s.quotaUsed, 0);
-  const total = STAFF.reduce((a, s) => a + s.quotaTotal, 0);
-  const today = STAFF.reduce((a, s) => a + s.todayDone, 0);
-  const percent = Math.round((used / total) * 100);
+  const staff = useOffice((s) => s.staff);
+  const aiStaff = staff.filter((s) => s.kind === "ai");
+  const humans = staff.filter((s) => s.kind !== "ai");
+  const used = aiStaff.reduce((a, s) => a + s.quotaUsed, 0);
+  const total = aiStaff.reduce((a, s) => a + s.quotaTotal, 0);
+  const today = aiStaff.reduce((a, s) => a + s.todayDone, 0);
+  const percent = total ? Math.round((used / total) * 100) : 0;
   const pingSum = Object.values(pings).reduce((a, b) => a + b, 0);
 
   const curl = `curl -X POST "https://<배포주소>/api/send" \\
@@ -38,14 +41,14 @@ export default function AiLimits({ onToast }: { onToast: (m: string) => void }) 
     <div>
       <SectionHead
         title="AI한도"
-        desc="비서별 오늘의 응답량과 한도, 연결 상태를 모아 봅니다. 80%를 넘으면 지휘실로 알림이 갑니다."
+        desc="AI 비서별 오늘의 응답량과 한도, 연결 상태를 모아 봅니다. 80%를 넘으면 지휘실로 알림이 갑니다. 직원은 이 집계에서 제외됩니다."
         right={<Chip tone="sage">이번 달 · 11월</Chip>}
       />
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[
           { label: "이번 달 사용률", value: `${percent}%`, sub: `${used} / ${total} 회`, tone: "rose" },
-          { label: "오늘 처리한 일", value: `${today}건`, sub: "다섯 명 합계", tone: "sky" },
+          { label: "오늘 처리한 일", value: `${today}건`, sub: `AI ${aiStaff.length}명 합계`, tone: "sky" },
           { label: "평균 응답", value: "18초", sub: "멘션 기준", tone: "sage" },
           { label: "오늘 호출(핑)", value: `${pingSum}회`, sub: "이 브라우저 기준", tone: "sand" },
         ].map((c) => (
@@ -63,7 +66,7 @@ export default function AiLimits({ onToast }: { onToast: (m: string) => void }) 
           <span className="text-[10.5px] text-muted">데모 수치 · 실연결 시 실제 사용량</span>
         </div>
         <div className="space-y-3">
-          {STAFF.map((s) => {
+          {aiStaff.map((s) => {
             const p = Math.round((s.quotaUsed / s.quotaTotal) * 100);
             return (
               <div key={s.id}>
@@ -88,15 +91,23 @@ export default function AiLimits({ onToast }: { onToast: (m: string) => void }) 
                 <div className="mt-1 flex items-center gap-2 text-[10px] text-muted">
                   <span>평균 응답 {s.avgResp}</span>
                   <span aria-hidden>·</span>
-                  <span>성공률 {SUCCESS[s.id]}%</span>
+                  <span>성공률 {SUCCESS[s.id] ?? 97}%</span>
                   <span aria-hidden>·</span>
                   <span>오늘 {s.todayDone}건</span>
-                  <span className="ml-auto font-semibold text-ink/60">{STAFF_BY_ID[s.id].room}</span>
+                  <span className="ml-auto font-semibold text-ink/60">{STAFF_BY_ID[s.id]?.room ?? s.room}</span>
                 </div>
               </div>
             );
           })}
         </div>
+        {humans.length ? (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#FCF8F1] p-2.5">
+            <Chip tone="plain">👥 직원 {humans.length}명</Chip>
+            <span className="text-[10.5px] leading-relaxed text-muted">
+              {humans.map((s) => `${s.name}(${s.dept})`).join(" · ")} — 직원은 AI 한도 집계에서 제외됩니다.
+            </span>
+          </div>
+        ) : null}
       </Card>
 
       <div className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-[1fr_1.05fr]">
