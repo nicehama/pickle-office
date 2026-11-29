@@ -363,6 +363,8 @@ export interface Task {
   brief?: string;
   /** 마지막으로 지시사항을 고친 시각(ISO). */
   updatedAt?: string;
+  /** 마지막으로 이 카드를 고친 브라우저(clientId) — 자기 변경으로 자신에게 알리지 않을 때 씁니다. */
+  updatedBy?: string;
   /** 아직 서버(작업실 DB)에 올리지 못한 카드 */
   pendingSync?: boolean;
 }

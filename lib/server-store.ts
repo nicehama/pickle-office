@@ -30,7 +30,16 @@ globalStore.__pickleOfficeMsgs ??= [];
 globalStore.__pickleOfficeSeq ??= 0;
 globalStore.__pickleOfficeTasks ??= new Map();
 
-function supabase() {
+export type SupabaseConfig = {
+  url: string;
+  key: string;
+  table: string;
+  taskTable: string;
+  pushTable: string;
+};
+
+/** Supabase 환경변수가 있으면 REST 접속 정보를 돌려줍니다(없으면 null → 메모리 저장). */
+export function supabaseConfig(): SupabaseConfig | null {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!url || !key) return null;
@@ -39,7 +48,12 @@ function supabase() {
     key,
     table: process.env.SUPABASE_TABLE || "office_messages",
     taskTable: process.env.SUPABASE_TASKS_TABLE || "office_tasks",
+    pushTable: process.env.SUPABASE_PUSH_TABLE || "office_push_subscriptions",
   };
+}
+
+function supabase() {
+  return supabaseConfig();
 }
 
 function headers(sb: { key: string }, extra: Record<string, string> = {}) {
@@ -86,6 +100,37 @@ export async function listMessages(room: string, after?: string): Promise<{ mess
   const rows = all.filter((m) => Number(m.id) > since);
   const next = rows.length ? rows[rows.length - 1].id : String(since);
   return { messages: rows.map(rowToMsg), next };
+}
+
+/**
+ * 지정 시각 이후의 모든 방 메시지를 오래된 순으로 돌려줍니다.
+ * 앱이 열려 있을 때의 실시간 폴링(/api/events)·웹 푸시 판단에 씁니다.
+ */
+export async function listRecentMessages(sinceIso: string, limit = 60): Promise<Msg[]> {
+  const cap = Math.min(Math.max(limit, 1), 200);
+  const sb = supabase();
+  if (sb) {
+    const params = new URLSearchParams({
+      select: "*",
+      created_at: `gt.${sinceIso}`,
+      order: "created_at.asc,id.asc",
+      limit: String(cap),
+    });
+    const res = await fetch(`${sb.url}/rest/v1/${sb.table}?${params.toString()}`, {
+      headers: headers(sb),
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const rows = (await res.json()) as any[];
+      return rows.map(rowToMsg);
+    }
+  }
+  const since = Date.parse(sinceIso);
+  return globalStore.__pickleOfficeMsgs!
+    .filter((m) => Number.isFinite(since) && Date.parse(m.created_at) > since)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .slice(0, cap)
+    .map(rowToMsg);
 }
 
 export async function addMessage(input: {

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { clientId } from "./client-id";
 import {
   BASE_STAFF,
   ChatTask,
@@ -38,6 +39,8 @@ export interface AddStaffInput {
   duty: string;
   emoji: string;
   color: string;
+  /** 추가 전에 미리 만들어 둔 식별자(초대 지시문의 from). 비어 있으면 자동 생성합니다. */
+  id?: string;
 }
 
 type SyncMode = "unknown" | "supabase" | "memory" | "offline";
@@ -89,8 +92,8 @@ async function pushTask(task: Task, notify: boolean): Promise<boolean> {
   try {
     const res = await fetch("/api/tasks", {
       method: notify ? "POST" : "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ task, notify }),
+      headers: { "Content-Type": "application/json", "x-office-client": clientId() },
+      body: JSON.stringify({ task: { ...task, updatedBy: clientId() }, notify }),
       cache: "no-store",
     });
     const data = await res.json().catch(() => null);
@@ -123,7 +126,12 @@ export const useOffice = create<OfficeState>()(
       pendingTaskDeletes: [],
       setHydrated: (v) => set({ hydrated: v }),
       addStaff: (input) => {
-        const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+        const proposed = (input.id ?? "").trim();
+        const usable =
+          /^custom-[a-z0-9-]{4,40}$/.test(proposed) && !get().staff.some((s) => s.id === proposed);
+        const id = usable
+          ? proposed
+          : `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
         const name = input.name.trim().slice(0, 20);
         const kind: StaffKind = input.kind === "human" ? "human" : "ai";
         const dept = input.dept.trim().slice(0, 30) || "지휘실";
@@ -185,7 +193,7 @@ export const useOffice = create<OfficeState>()(
         if (shouldPersist && typeof window !== "undefined") {
           void fetch("/api/send", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-office-client": clientId() },
             cache: "no-store",
             body: JSON.stringify({
               room: input.room,

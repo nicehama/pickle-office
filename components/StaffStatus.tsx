@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Staff, roomIdForStaff } from "@/lib/data";
+import { buildAiInvitePrompt, staffInviteInput } from "@/lib/invite";
+import { copyText } from "@/lib/clipboard";
 import { useOffice } from "@/lib/store";
 import AddStaffModal from "./AddStaffModal";
 import { Avatar, Card, Chip, PrimaryButton, SectionHead, PresenceBadge } from "./ui";
@@ -183,9 +185,9 @@ export default function StaffStatus({
                 <p className="mt-2.5 text-[9.5px] font-semibold text-muted">직원 계정 · AI 한도 집계 제외</p>
               )}
 
-              <div className="mt-2.5 flex items-center gap-1.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <PrimaryButton
-                  className="!min-h-[38px] flex-1 !px-2 !py-1.5 !text-[11.5px]"
+                  className="!min-h-[38px] min-w-[104px] flex-1 !px-2 !py-1.5 !text-[11.5px]"
                   onClick={() => {
                     ping(s.id, s.name);
                     onToast(`${s.name} 님을 호출했습니다 · 전체 지휘실에 남겼어요`);
@@ -200,6 +202,23 @@ export default function StaffStatus({
                 >
                   방 열기
                 </button>
+                {s.kind === "ai" ? (
+                  <button
+                    type="button"
+                    aria-label={`${s.name} AI 초대 지시문 복사`}
+                    onClick={async () => {
+                      const ok = await copyText(buildAiInvitePrompt(staffInviteInput(s)));
+                      onToast(
+                        ok
+                          ? `${s.name} 님의 AI 초대 지시문을 복사했습니다 · 새 AI에게 붙여넣으세요`
+                          : "복사하지 못했습니다 · 브라우저 클립보드 권한을 확인해 주세요",
+                      );
+                    }}
+                    className="min-h-[38px] rounded-full border border-line bg-white px-2.5 text-[11px] font-semibold text-ink/70 transition hover:border-rose-200 hover:text-rose-700"
+                  >
+                    <span aria-hidden>📋</span> 지시문
+                  </button>
+                ) : null}
               </div>
             </Card>
           );

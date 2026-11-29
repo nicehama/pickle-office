@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { fmtClock, fmtDateLong } from "@/lib/format";
 import { useOffice } from "@/lib/store";
 import { BrandLogo, GhostButton } from "./ui";
+import NotifyCenter from "./NotifyCenter";
 
 export function LiveClock({ className = "" }: { className?: string }) {
   const [now, setNow] = useState<Date | null>(null);
@@ -71,6 +72,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
               AI 비서·직원 {staff.length}명 가동 중
             </span>
             <LiveClock />
+            <NotifyCenter />
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11.5px] text-muted">대표실 · 지휘실 · 대회의실 · 부서 오피스 · 라운지</span>
@@ -88,6 +90,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
           AI 비서·직원 {staff.length}명 가동 중
         </span>
         <LiveClock />
+        <NotifyCenter />
         <GhostButton onClick={onDispatch} className="ml-auto !min-h-[36px] !px-3 !py-1.5 !text-[11.5px]">
           <BrandLogo size={15} /> 지시하기
         </GhostButton>

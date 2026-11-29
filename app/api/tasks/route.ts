@@ -7,6 +7,7 @@ import {
   saveTask,
   storageMode,
 } from "@/lib/server-store";
+import { sendWebPush, taskPushPayload } from "@/lib/push-server";
 import { STAFF, Task, TaskStatus } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ function sanitize(raw: any): Task | null {
     priority: PRIORITIES.includes(raw.priority) ? raw.priority : "normal",
     brief: raw.brief ? String(raw.brief).slice(0, 4000) : undefined,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : new Date().toISOString(),
+    updatedBy: raw.updatedBy ? String(raw.updatedBy).slice(0, 64) : undefined,
   };
 }
 
@@ -113,6 +115,11 @@ export async function POST(request: Request) {
 
   const webhook = await forwardWebhook(saved, name);
 
+  // 작업실 새 업무 → 알림을 켠 기기로 웹 푸시(이 브라우저가 만든 업무는 자기 자신 제외).
+  const push = await sendWebPush(taskPushPayload(saved), {
+    excludeClientIds: [request.headers.get("x-office-client") ?? ""],
+  });
+
   return NextResponse.json(
     {
       ok: true,
@@ -121,6 +128,7 @@ export async function POST(request: Request) {
       notice: noticeId,
       room: notify ? roomForAssignee(task.assignee, "all") : null,
       webhook,
+      push,
     },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
@@ -143,9 +151,20 @@ export async function PATCH(request: Request) {
   const task = sanitize(body.task ?? body);
   if (!task) return NextResponse.json({ ok: false, error: "invalid_task" }, { status: 400 });
 
+  const before = (await listTasks()).find((t) => t.id === (body.task?.id ?? body.id));
+
   const saved = await saveTask({ ...task, updatedAt: new Date().toISOString() });
+  const statusChanged = !before || before.status !== saved.status;
+  // 검수 요청·완료처럼 대표님이 확인할 만한 상태 변화만 푸시합니다.
+  const worthPush = statusChanged && (saved.status === "review" || saved.status === "done");
+  const push = worthPush
+    ? await sendWebPush(taskPushPayload(saved), {
+        excludeClientIds: [request.headers.get("x-office-client") ?? ""],
+      })
+    : undefined;
+
   return NextResponse.json(
-    { ok: true, mode: storageMode(), task: saved },
+    { ok: true, mode: storageMode(), task: saved, push },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { STAFF_COLOR_PRESETS, STAFF_EMOJI_PRESETS, StaffKind } from "@/lib/data";
+import { buildAiInvitePrompt } from "@/lib/invite";
+import { copyText } from "@/lib/clipboard";
 import { useOffice } from "@/lib/store";
 import { Chip, GhostButton, PrimaryButton, inputClass } from "./ui";
 
@@ -28,7 +30,18 @@ export default function AddStaffModal({
   const [emoji, setEmoji] = useState(STAFF_EMOJI_PRESETS[1]);
   const [color, setColor] = useState(STAFF_COLOR_PRESETS[5].value);
   const [error, setError] = useState("");
+  const [inviteId, setInviteId] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const areaRef = useRef<HTMLInputElement>(null);
+
+  // 추가 전에 식별자를 미리 만들어 두면, 추가 전 미리보기·복사한 지시문이 그대로 쓸 수 있습니다.
+  useEffect(() => {
+    if (!open) return;
+    setInviteId(`custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`);
+    setCopied(false);
+    setInviteOpen(false);
+  }, [open]);
 
   const deptOptions = useMemo(() => {
     const set = new Set<string>();
@@ -58,6 +71,14 @@ export default function AddStaffModal({
 
   const dept = deptPick === CUSTOM_DEPT ? deptCustom.trim() : deptPick;
   const previewTitle = title.trim() || (kind === "ai" ? "AI 비서" : "직원");
+  // 훅 규칙(이른 return 뒤 useMemo 금지)을 피하려고 일반 함수로 만듭니다.
+  const invitePrompt = buildAiInvitePrompt({ id: inviteId, name, dept: dept ? String(dept) : "", title, duty });
+
+  async function copyInvite() {
+    const ok = await copyText(invitePrompt);
+    setCopied(ok);
+    if (ok) window.setTimeout(() => setCopied(false), 2600);
+  }
 
   function submit() {
     if (!name.trim()) {
@@ -69,7 +90,7 @@ export default function AddStaffModal({
       setError("부서를 고르거나 직접 적어 주세요");
       return;
     }
-    addStaff({ name, kind, title, dept, duty, emoji, color });
+    addStaff({ name, kind, title, dept, duty, emoji, color, id: inviteId });
     onAdded(name.trim(), kind);
     setName("");
     setTitle("");
@@ -260,6 +281,45 @@ export default function AddStaffModal({
             ))}
           </div>
         </div>
+
+        {kind === "ai" ? (
+          <div className="mt-3 rounded-2xl border border-line bg-[#FCF8F1] p-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[12px] font-bold text-ink/80">🤖 AI 초대 지시문</span>
+              <span className="text-[10.5px] text-muted">새 AI에게 그대로 붙여넣으세요</span>
+              <button
+                type="button"
+                onClick={() => setInviteOpen((v) => !v)}
+                aria-expanded={inviteOpen}
+                className="ml-auto min-h-[30px] rounded-full border border-line bg-white px-2.5 text-[10.5px] font-semibold text-ink/70 transition hover:border-rose-200 hover:text-rose-700"
+              >
+                {inviteOpen ? "접기" : "미리보기"}
+              </button>
+            </div>
+            <p className="mt-1 text-[10.5px] text-muted">
+              식별자(from): <span className="font-semibold text-ink/70">{inviteId}</span>
+            </p>
+            {inviteOpen ? (
+              <pre className="scroll-soft mt-2 max-h-44 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-white p-2.5 text-[10.5px] leading-relaxed text-ink/75">
+                {invitePrompt}
+              </pre>
+            ) : null}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void copyInvite()}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-ink px-3 text-[11.5px] font-bold text-white transition hover:bg-ink/90"
+              >
+                <span aria-hidden>📋</span> AI 초대 지시문 복사
+              </button>
+              {copied ? (
+                <span role="status" className="text-[11px] font-semibold text-sage-700">
+                  복사했습니다
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {error ? (
           <p role="alert" className="mt-2 rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11.5px] font-semibold text-rose-700">

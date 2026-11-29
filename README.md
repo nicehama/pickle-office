@@ -8,6 +8,9 @@
 
 ## 최근 반영 (2026-11-29)
 
+- **iOS PWA 웹 푸시** — VAPID 기반 Web Push. 헤더의 🔔 **알림** 버튼에서 켜고 끄며, 새 메시지(멘션·`@전체`)·새 업무·검수/완료 상태 변경을 휴대폰 알림으로 받습니다. 아이폰은 홈 화면에 추가한 앱에서만 동작한다고 패널에서 안내합니다
+- **알림음·탭 배지** — 앱이 열려 있을 때 15초마다 새 소식을 확인해 짧은 차임(Web Audio, 외부 음원 없음)을 울리고 탭 제목에 `(3) 수호 비서실` 처럼 미확인 수를 표시합니다. 창에 포커스하면 0으로 돌아갑니다. 🔊 버튼으로 소리만 끌 수 있습니다
+- **AI 초대 지시문** — `＋ 비서 / 직원 추가` 모달과 비서현황 카드의 **📋 지시문** 버튼으로, 새 AI에게 그대로 붙여넣을 지시문(이름·부서·식별자 `from`, `/api/msgs`·`/api/send`·`/api/tasks` 연동, 5분 주기 확인, 대표님·팀장 호출 응답, 개인정보 주의)을 복사합니다
 - **공식 로고** — 쾌적하마(히포)·최정예아카데미 로고를 헤더·멘션 칩·비서 카드·채팅 아바타·오피스 맵·작업실·모달·파비콘까지 적용
 - **입력 안정화** — 한글 조합(IME) 중 엔터는 전송하지 않고, 전송 중 중복 제출을 막습니다. 모바일 입력창은 16px 이상 + `maximum-scale=1`·`overflow-x: hidden`으로 iOS 확대/밀림 없음
 - **회의실 첨부** — 사진·파일 첨부(미리보기·취소·전송)와 채팅 안 이미지/파일 렌더링. 이미지는 브라우저에서 줄여 저장(최대 6개·8MB)
@@ -105,6 +108,12 @@ OFFICE_API_KEY=            # 선택: 설정 시 x-office-key 헤더 필요
 SUPABASE_TABLE=office_messages
 SUPABASE_TASKS_TABLE=office_tasks          # 선택(기본 office_tasks)
 OFFICE_WEBHOOK_URL=        # 선택: 새 업무를 셋톡·슬랙 웹훅으로도 넘깁니다
+
+# 웹 푸시(선택) — 없으면 알림만 조용히 꺼지고 나머지는 그대로 동작합니다
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=https://pickle-office-khaki.vercel.app
+SUPABASE_PUSH_TABLE=office_push_subscriptions
 ```
 
 ### Supabase 테이블
@@ -156,7 +165,61 @@ GET /api/health
 ```
 
 `mode`(supabase/memory)와 `env`(URL·키 설정 여부), 테이블별 응답을 돌려줍니다. Supabase 환경변수를
-넣은 뒤 테이블 이름·권한이 맞는지 확인할 때 쓰세요.
+넣은 뒤 테이블 이름·권한이 맞는지 확인할 때 쓰세요. `push` 항목에서 웹 푸시 설정 여부·구독 수·필요 SQL 도 확인할 수 있습니다(비밀키 값은 돌려주지 않음).
+
+## 웹 푸시 · 알림음 · 탭 배지
+
+### 켜는 방법
+
+1. PC·안드로이드: 헤더 🔔 **알림 → 알림 켜기** → 브라우저에서 **허용**
+2. 아이폰(iOS 16.4+): Safari로 접속 → **공유 → 홈 화면에 추가** → 홈 화면의 **수호 비서실** 앱을 열고 **알림 켜기**
+3. 알림이 오는 순간: 새 메시지(@전체·멘션·새 답글), 새 업무, **검수·완료** 상태 변경. 누르면 해당 방이 열립니다
+4. 🔇 **소리** 버튼: 앱이 열려 있을 때 울리는 알림음만 끕니다(푸시 알림은 그대로)
+
+> 서버에 VAPID 키가 없으면 알림 패널에 "서버에 VAPID 키가 아직 없습니다"라고 안내하고, 앱은 평소처럼 동작합니다.
+
+### VAPID 키 만들기 (Vercel 환경변수)
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Vercel → Project → Settings → Environment Variables 에 아래 세 개를 넣고 재배포합니다.
+**비밀키는 절대 깃에 올리지 마세요.**
+
+```
+VAPID_PUBLIC_KEY = <공개키>
+VAPID_PRIVATE_KEY = <비밀키>
+VAPID_SUBJECT = https://pickle-office-khaki.vercel.app
+```
+
+### Supabase 테이블(구독 저장)
+
+```sql
+create table if not exists office_push_subscriptions (
+  endpoint text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists office_push_subscriptions_updated_idx
+  on office_push_subscriptions (updated_at desc);
+```
+
+> 테이블이 없어도 구독은 서버 메모리에 저장되어 동작합니다(재배포 시 초기화). Supabase를 쓰면 기기 구독이 유지됩니다.
+
+### 웹 푸시 API
+
+```http
+GET  /api/push/vapid                 # { configured, publicKey } — 구독 만들 때 쓰는 공개키
+POST /api/push/subscribe             # { subscription, clientId?, owner? } — 이 기기 구독 저장
+POST /api/push/unsubscribe           # { endpoint } — 구독 해제(DELETE ?endpoint= 도 가능)
+POST /api/push/test                  # { clientId? } — 시험 푸시 한 번
+GET  /api/events?since=ISO시각        # 앱이 열려 있을 때의 실시간 확인(모든 방 새 글 + 업무 변경)
+```
+
+`/api/send`·`/api/tasks` 는 저장 뒤 자동으로 구독자에게 푸시를 보냅니다. 보낸 브라우저 자신(`x-office-client` 헤더)과
+대표님이 직접 쓴 글(owner: suho)은 건너뛰고, 만료된 구독(404·410)은 자동으로 지웁니다.
+
 
 ### 점검용 글 삭제
 

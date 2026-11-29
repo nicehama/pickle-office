@@ -11,8 +11,10 @@ import AiLimits from "@/components/AiLimits";
 import MemoPad from "@/components/MemoPad";
 import DispatchModal from "@/components/DispatchModal";
 import ApiSpecModal from "@/components/ApiSpecModal";
-import { ROOMS, StaffId } from "@/lib/data";
+import RealtimeNotify from "@/components/RealtimeNotify";
+import { ROOMS, ROOM_BY_ID, StaffId } from "@/lib/data";
 import { useOffice } from "@/lib/store";
+import { TABS } from "@/components/TabNav";
 
 export default function Home() {
   const [tab, setTab] = useState<TabId>("map");
@@ -28,6 +30,19 @@ export default function Home() {
 
   useEffect(() => {
     void useOffice.persist.rehydrate();
+  }, []);
+
+  // 푸시 알림을 누르면 `/?room=nicehama` · `/?tab=work` 로 열립니다.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get("room");
+    const tabParam = params.get("tab");
+    if (roomParam && ROOM_BY_ID[roomParam]) {
+      setRoom(roomParam);
+      setTab("meeting");
+    } else if (tabParam && TABS.some((t) => t.id === tabParam)) {
+      setTab(tabParam as TabId);
+    }
   }, []);
 
   // 작업실 업무는 서버 DB에서도 불러옵니다(다른 기기·새로고침에서도 같은 카드).
@@ -79,6 +94,7 @@ export default function Home() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-[1120px] px-3 pb-16 sm:px-5 lg:px-8">
+      <RealtimeNotify />
       <Header onDispatch={() => setDispatchOpen(true)} />
       <TabNav active={tab} onChange={go} urgentRooms={urgentRooms} openTasks={openTasks} />
 

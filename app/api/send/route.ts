@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { API_ROOMS, addMessage, storageMode } from "@/lib/server-store";
+import { messagePushPayload, sendWebPush } from "@/lib/push-server";
 import { MsgFile } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -68,8 +69,16 @@ export async function POST(request: Request) {
   }
 
   const message = await addMessage({ room, sender, text, mentions, task, files });
+
+  // 새 글 → 알림을 켠 기기로 웹 푸시.
+  // 대표님이 직접 쓴 글은 대표님 기기(owner: suho)로 보내지 않고, 보낸 브라우저 자신도 건너뜁니다.
+  const push = await sendWebPush(messagePushPayload({ room, sender, text, mentions, hasTask: Boolean(task) }), {
+    excludeClientIds: [request.headers.get("x-office-client") ?? ""],
+    excludeOwners: sender === "suho" ? ["suho"] : [],
+  });
+
   return NextResponse.json(
-    { ok: true, mode: storageMode(), id: message.serverId, message },
+    { ok: true, mode: storageMode(), id: message.serverId, message, push },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }
