@@ -6,6 +6,15 @@
 - **스택**: Next.js 14 App Router · TypeScript · Tailwind CSS · Zustand(persist → localStorage) · Supabase(선택)
 - **배포**: Vercel (`nicehama` 팀) · `main` 푸시 시 자동 재배포
 
+## 최근 반영 (2026-11-29)
+
+- **공식 로고** — 쾌적하마(히포)·최정예아카데미 로고를 헤더·멘션 칩·비서 카드·채팅 아바타·오피스 맵·작업실·모달·파비콘까지 적용
+- **입력 안정화** — 한글 조합(IME) 중 엔터는 전송하지 않고, 전송 중 중복 제출을 막습니다. 모바일 입력창은 16px 이상 + `maximum-scale=1`·`overflow-x: hidden`으로 iOS 확대/밀림 없음
+- **회의실 첨부** — 사진·파일 첨부(미리보기·취소·전송)와 채팅 안 이미지/파일 렌더링. 이미지는 브라우저에서 줄여 저장(최대 6개·8MB)
+- **@전체** — 멘션 칩의 `@전체`로 모든 비서·직원을 한 번에 호출(메시지에 `전체 호출` 표시)
+- **서버 저장** — 채팅 메시지와 작업실 업무 카드를 `/api/send`·`/api/tasks`로 서버에 저장(다른 기기·새로고침에서도 동일). Supabase 환경변수가 없으면 데모 메모리 저장
+- **즉시 알림** — `+ 새 업무` 등록 시 서버 저장과 동시에 담당 비서 방에 업무 알림·멘션을 남기고(선택: 웹훅) 토스트로 전달 결과를 알립니다
+
 ## 화면 구성
 
 | 탭 | 내용 |
@@ -94,11 +103,14 @@ SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 OFFICE_API_KEY=            # 선택: 설정 시 x-office-key 헤더 필요
 SUPABASE_TABLE=office_messages
+SUPABASE_TASKS_TABLE=office_tasks          # 선택(기본 office_tasks)
+OFFICE_WEBHOOK_URL=        # 선택: 새 업무를 셋톡·슬랙 웹훅으로도 넘깁니다
 ```
 
 ### Supabase 테이블
 
 ```sql
+-- 채팅(방별 메시지 + 업무 카드 + 사진·파일)
 create table if not exists office_messages (
   id bigserial primary key,
   room text not null,
@@ -106,9 +118,41 @@ create table if not exists office_messages (
   text text not null default '',
   mentions text[] not null default '{}',
   task jsonb,
+  files jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 create index if not exists office_messages_room_id_idx on office_messages (room, id);
+
+-- 작업실 업무 카드(상태·담당·지시사항까지 서버에 남습니다)
+create table if not exists office_tasks (
+  id bigserial primary key,
+  task_key text not null unique,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists office_tasks_updated_idx on office_tasks (updated_at desc);
+```
+
+> 이미 `office_messages` 테이블을 쓰고 있다면 한 줄만 더 실행하면 됩니다:
+> `alter table office_messages add column if not exists files jsonb not null default '[]'::jsonb;`
+
+### 작업실 업무 API
+
+```http
+GET    /api/tasks                 # 업무 카드 목록 (mode: supabase | memory)
+POST   /api/tasks                 # 새 업무 → 서버 저장 + 담당 비서 방에 알림·멘션
+PATCH  /api/tasks                 # 상태·지시사항·담당 수정
+DELETE /api/tasks?id=t-new-...    # 업무 삭제(점검 정리용)
+```
+
+`POST`는 `notify: false`를 함께 보내면 알림 메시지를 만들지 않습니다. `OFFICE_WEBHOOK_URL`이
+설정돼 있으면 같은 내용이 웹훅으로도 나가 셋톡·슬랙 같은 외부 채널에 바로 전달할 수 있습니다.
+
+### 점검용 글 삭제
+
+```http
+DELETE /api/msgs?id=18    # 시험 삼아 남긴 메시지 정리
 ```
 
 ## 로컬 실행

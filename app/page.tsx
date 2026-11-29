@@ -24,11 +24,18 @@ export default function Home() {
   const tasks = useOffice((s) => s.tasks);
   const staff = useOffice((s) => s.staff);
   const sendMessage = useOffice((s) => s.sendMessage);
-  const setServerId = useOffice((s) => s.setServerId);
+  const syncTasks = useOffice((s) => s.syncTasks);
 
   useEffect(() => {
     void useOffice.persist.rehydrate();
   }, []);
+
+  // 작업실 업무는 서버 DB에서도 불러옵니다(다른 기기·새로고침에서도 같은 카드).
+  const hydrated = useOffice((s) => s.hydrated);
+  useEffect(() => {
+    if (!hydrated) return;
+    void syncTasks();
+  }, [hydrated, syncTasks]);
 
   useEffect(() => {
     if (!toast) return;
@@ -58,18 +65,8 @@ export default function Home() {
       const name = target === "all" ? null : staff.find((s) => s.id === target)?.name;
       const body = name ? `@${name} ${text}` : text;
       const mentions: StaffId[] = target === "all" ? [] : [target];
-      const localId = sendMessage({ room: "all", from: "suho", text: body, mentions });
-
-      fetch("/api/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: "all", from: "suho", text: body, mentions }),
-      })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d?.ok && d.id) setServerId("all", localId, String(d.id));
-        })
-        .catch(() => {});
+      // sendMessage가 브라우저 저장과 서버(채팅 DB) 전송을 함께 처리합니다.
+      sendMessage({ room: "all", from: "suho", text: body, mentions });
 
       setDispatchOpen(false);
       setRoom("all");
@@ -77,7 +74,7 @@ export default function Home() {
       setToast(name ? `${name} 님에게 지시를 남겼습니다` : "전체 지휘실에 지시를 남겼습니다");
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [sendMessage, setServerId, staff],
+    [sendMessage, staff],
   );
 
   return (

@@ -1,9 +1,13 @@
-import { Msg, StaffId } from "./data";
+import { Msg, MsgFile, StaffId, Task } from "./data";
 
 /**
- * 봇 연동 API가 쓰는 메시지 저장소.
+ * 봇 연동 API 와 작업실이 쓰는 서버 저장소.
  * - SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY(또는 SUPABASE_ANON_KEY)가 있으면 Supabase REST 사용
  * - 없으면 프로세스 메모리에 저장(데모 모드). 서버 인스턴스가 바뀌면 초기화됩니다.
+ *
+ * 테이블
+ *  - office_messages : 채팅(방별 메시지, 업무 카드, 사진·파일)
+ *  - office_tasks    : 작업실 업무 카드(상태·담당·지시사항)
  */
 
 type ServerMsg = {
@@ -13,19 +17,36 @@ type ServerMsg = {
   text: string;
   mentions: string[];
   task: Msg["task"] | null;
+  files: MsgFile[];
   created_at: string;
 };
 
-const globalStore = globalThis as unknown as { __pickleOfficeMsgs?: ServerMsg[]; __pickleOfficeSeq?: number };
+const globalStore = globalThis as unknown as {
+  __pickleOfficeMsgs?: ServerMsg[];
+  __pickleOfficeSeq?: number;
+  __pickleOfficeTasks?: Map<string, Task>;
+};
 globalStore.__pickleOfficeMsgs ??= [];
 globalStore.__pickleOfficeSeq ??= 0;
+globalStore.__pickleOfficeTasks ??= new Map();
 
 function supabase() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  return { url: url.replace(/\/$/, ""), key, table: process.env.SUPABASE_TABLE || "office_messages" };
+  return {
+    url: url.replace(/\/$/, ""),
+    key,
+    table: process.env.SUPABASE_TABLE || "office_messages",
+    taskTable: process.env.SUPABASE_TASKS_TABLE || "office_tasks",
+  };
 }
+
+function headers(sb: { key: string }, extra: Record<string, string> = {}) {
+  return { apikey: sb.key, Authorization: `Bearer ${sb.key}`, ...extra };
+}
+
+/* ---------------------------------- 메시지 ---------------------------------- */
 
 function rowToMsg(row: any): Msg {
   return {
@@ -37,6 +58,7 @@ function rowToMsg(row: any): Msg {
     text: row.text ?? "",
     mentions: (row.mentions ?? []) as StaffId[],
     task: row.task ?? undefined,
+    files: Array.isArray(row.files) && row.files.length ? (row.files as MsgFile[]) : undefined,
     system: false,
   };
 }
@@ -47,7 +69,7 @@ export async function listMessages(room: string, after?: string): Promise<{ mess
     const params = new URLSearchParams({ room: `eq.${room}`, select: "*", order: "id.asc", limit: "200" });
     if (after) params.set("id", `gt.${after}`);
     const res = await fetch(`${sb.url}/rest/v1/${sb.table}?${params.toString()}`, {
-      headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}` },
+      headers: headers(sb),
       cache: "no-store",
     });
     if (res.ok) {
@@ -72,7 +94,9 @@ export async function addMessage(input: {
   text: string;
   mentions?: string[];
   task?: Msg["task"] | null;
+  files?: MsgFile[];
 }): Promise<Msg> {
+  const files = Array.isArray(input.files) ? input.files : [];
   const sb = supabase();
   if (sb) {
     const body = {
@@ -81,15 +105,11 @@ export async function addMessage(input: {
       text: input.text,
       mentions: input.mentions ?? [],
       task: input.task ?? null,
+      files,
     };
     const res = await fetch(`${sb.url}/rest/v1/${sb.table}`, {
       method: "POST",
-      headers: {
-        apikey: sb.key,
-        Authorization: `Bearer ${sb.key}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
+      headers: headers(sb, { "Content-Type": "application/json", Prefer: "return=representation" }),
       body: JSON.stringify(body),
       cache: "no-store",
     });
@@ -107,10 +127,97 @@ export async function addMessage(input: {
     text: input.text,
     mentions: input.mentions ?? [],
     task: input.task ?? null,
+    files,
     created_at: new Date().toISOString(),
   };
   globalStore.__pickleOfficeMsgs!.push(row);
   return rowToMsg(row);
+}
+
+/** 라이브 점검 뒤 임시 메시지를 지울 때 씁니다. */
+export async function deleteMessage(id: string): Promise<boolean> {
+  const key = String(id).replace(/^srv-/, "");
+  const sb = supabase();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/${sb.table}?id=eq.${encodeURIComponent(key)}`, {
+      method: "DELETE",
+      headers: headers(sb, { Prefer: "return=minimal" }),
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+  }
+  const list = globalStore.__pickleOfficeMsgs!;
+  const idx = list.findIndex((m) => m.id === key);
+  if (idx >= 0) {
+    list.splice(idx, 1);
+    return true;
+  }
+  return Boolean(sb);
+}
+
+/* ----------------------------------- 업무 ----------------------------------- */
+
+function rowToTask(row: any): Task | null {
+  const data = row?.data;
+  if (!data || typeof data !== "object" || !data.id) return null;
+  return {
+    ...(data as Task),
+    updatedAt: data.updatedAt ?? row.updated_at ?? undefined,
+  };
+}
+
+export async function listTasks(): Promise<Task[]> {
+  const sb = supabase();
+  if (sb) {
+    const params = new URLSearchParams({ select: "*", order: "updated_at.desc", limit: "500" });
+    const res = await fetch(`${sb.url}/rest/v1/${sb.taskTable}?${params.toString()}`, {
+      headers: headers(sb),
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const rows = (await res.json()) as any[];
+      return rows.map(rowToTask).filter(Boolean) as Task[];
+    }
+  }
+  return Array.from(globalStore.__pickleOfficeTasks!.values()).sort((a, b) =>
+    String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")),
+  );
+}
+
+export async function saveTask(task: Task): Promise<Task> {
+  const clean: Task = { ...task, updatedAt: task.updatedAt ?? new Date().toISOString() };
+  const sb = supabase();
+  if (sb) {
+    const body = [{ task_key: clean.id, data: clean, updated_at: new Date().toISOString() }];
+    const res = await fetch(
+      `${sb.url}/rest/v1/${sb.taskTable}?on_conflict=task_key`,
+      {
+        method: "POST",
+        headers: headers(sb, {
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=representation",
+        }),
+        body: JSON.stringify(body),
+        cache: "no-store",
+      },
+    );
+    if (res.ok) return clean;
+  }
+  globalStore.__pickleOfficeTasks!.set(clean.id, clean);
+  return clean;
+}
+
+export async function deleteTask(id: string): Promise<boolean> {
+  const sb = supabase();
+  if (sb) {
+    const res = await fetch(`${sb.url}/rest/v1/${sb.taskTable}?task_key=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: headers(sb, { Prefer: "return=minimal" }),
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+  }
+  return globalStore.__pickleOfficeTasks!.delete(id) || Boolean(sb);
 }
 
 export function storageMode(): "supabase" | "memory" {
@@ -131,3 +238,16 @@ export const API_ROOMS = [
   "creative",
   "brand",
 ];
+
+/** 담당 비서가 있는 방 id (없으면 all). */
+export function roomForAssignee(staffId: string, fallback = "all"): string {
+  const map: Record<string, string> = {
+    jay: "all",
+    nicehama: "nicehama",
+    cjy: "cjy",
+    bui: "dev",
+    keyring: "dev",
+    muse: "creative",
+  };
+  return map[staffId] ?? fallback;
+}

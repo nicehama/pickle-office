@@ -189,11 +189,6 @@ export default function StaffStatus({
                   onClick={() => {
                     ping(s.id, s.name);
                     onToast(`${s.name} 님을 호출했습니다 · 전체 지휘실에 남겼어요`);
-                    fetch("/api/ping", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ staff: s.id, name: s.name, dept: s.dept }),
-                    }).catch(() => {});
                   }}
                 >
                   <span aria-hidden>🔔</span> 호출하기

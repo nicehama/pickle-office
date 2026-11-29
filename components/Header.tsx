@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmtClock, fmtDateLong } from "@/lib/format";
 import { useOffice } from "@/lib/store";
-import { GhostButton } from "./ui";
+import { BrandLogo, GhostButton } from "./ui";
 
 export function LiveClock({ className = "" }: { className?: string }) {
   const [now, setNow] = useState<Date | null>(null);
@@ -45,12 +45,9 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
         <div className="flex min-w-0 items-center gap-3">
           <div
             aria-hidden
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] bg-gradient-to-br from-rose-200 via-rose-300 to-rose-400 text-[22px] shadow-[0_10px_24px_-14px_rgba(143,88,99,0.9)] sm:h-14 sm:w-14 sm:text-[26px]"
+            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_24px_-14px_rgba(143,88,99,0.9)] ring-1 ring-white sm:h-14 sm:w-14"
           >
-            🏢
-            <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-cream bg-white text-[10px]">
-              🐻
-            </span>
+            <BrandLogo size={56} className="h-full w-full rounded-full" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -78,7 +75,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
           <div className="flex items-center gap-2">
             <span className="text-[11.5px] text-muted">대표실 · 지휘실 · 대회의실 · 부서 오피스 · 라운지</span>
             <GhostButton onClick={onDispatch} className="!min-h-0 !px-3 !py-1.5 !text-[12px]">
-              <span aria-hidden>🐻</span> 지시하기
+              <BrandLogo size={16} /> 지시하기
             </GhostButton>
           </div>
         </div>
@@ -92,7 +89,7 @@ export default function Header({ onDispatch }: { onDispatch: () => void }) {
         </span>
         <LiveClock />
         <GhostButton onClick={onDispatch} className="ml-auto !min-h-[36px] !px-3 !py-1.5 !text-[11.5px]">
-          <span aria-hidden>🐻</span> 지시하기
+          <BrandLogo size={15} /> 지시하기
         </GhostButton>
       </div>
     </header>

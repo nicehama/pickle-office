@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { PRESENCE_META, Presence, STAFF_BY_ID, Staff } from "@/lib/data";
+import { PRESENCE_META, Presence, STAFF_BY_ID, Staff, brandLogo } from "@/lib/data";
 import { useOffice } from "@/lib/store";
 
 export function Card({
@@ -58,7 +58,7 @@ export function Avatar({
   const isSuho = id === "suho";
   const emoji = isSuho ? "👤" : person?.emoji ?? "🤖";
   const bg = isSuho ? "#F0E2C9" : person?.color ?? "#D9D1C4";
-  const logo = isSuho ? undefined : person?.logo;
+  const logo = isSuho ? undefined : person?.logo ?? brandLogo(id);
   return (
     <span
       aria-hidden
@@ -103,7 +103,7 @@ export function BrandMark({
   className?: string;
 }) {
   const staff = useOffice((s) => s.staff);
-  const logo = (staff.find((p) => p.id === id) ?? STAFF_BY_ID[id])?.logo;
+  const logo = (staff.find((p) => p.id === id) ?? STAFF_BY_ID[id])?.logo ?? brandLogo(id);
   if (logo) {
     return (
       <img
@@ -122,6 +122,30 @@ export function BrandMark({
     <span aria-hidden className={`shrink-0 ${className}`}>
       {fallback ?? "•"}
     </span>
+  );
+}
+
+/** 브랜드 로고 그림(헤더·버튼 등). 로고 파일은 public/brand 아래 공식 로고를 씁니다. */
+export function BrandLogo({
+  src = "/brand/hama-face-sm.png",
+  size = 18,
+  className = "",
+}: {
+  src?: string;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      decoding="async"
+      draggable={false}
+      className={`inline-block shrink-0 select-none object-contain ${className}`}
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -232,4 +256,4 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[13.5px] text-ink outline-none transition placeholder:text-muted/60 focus:border-rose-300 focus:ring-4 focus:ring-rose-100";
+  "w-full rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[16px] text-ink outline-none transition placeholder:text-muted/60 focus:border-rose-300 focus:ring-4 focus:ring-rose-100 sm:text-[13.5px]";

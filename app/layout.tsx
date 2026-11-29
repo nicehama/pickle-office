@@ -26,12 +26,20 @@ export const metadata: Metadata = {
     title: BRAND,
     statusBarStyle: "default",
   },
+  icons: {
+    icon: "/brand/hama-face-sm.png",
+    apple: "/apple-icon.png",
+    shortcut: "/brand/hama-face-sm.png",
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#F7F1E6",
   width: "device-width",
   initialScale: 1,
+  // iOS Safari가 입력창을 누를 때 화면을 확대하지 않도록 고정
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
 };
 

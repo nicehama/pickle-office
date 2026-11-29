@@ -261,7 +261,7 @@ function TaskDetail({
           </div>
 
           <p className="mt-3 rounded-xl bg-[#FCF8F1] px-2.5 py-2 text-[10.5px] leading-relaxed text-muted">
-            마지막 수정 {fmtUpdated(task.updatedAt)} · 이 브라우저(localStorage)에 저장됩니다.
+            마지막 수정 {fmtUpdated(task.updatedAt)} · 서버(작업실 DB)와 이 브라우저에 함께 저장됩니다.
           </p>
         </div>
 
@@ -303,6 +303,8 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
   const addTask = useOffice((s) => s.addTask);
   const updateTask = useOffice((s) => s.updateTask);
   const deleteTask = useOffice((s) => s.deleteTask);
+  const syncTasks = useOffice((s) => s.syncTasks);
+  const taskSyncMode = useOffice((s) => s.taskSyncMode);
 
   const [dept, setDept] = useState("전체");
   const [view, setView] = useState<"kanban" | "list">("kanban");
@@ -314,6 +316,11 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
   const [due, setDue] = useState("");
   const [priority, setPriority] = useState<Task["priority"]>("normal");
   const [openId, setOpenId] = useState<string | null>(null);
+
+  // 작업실을 열 때 서버의 최신 업무 카드를 한 번 더 맞춰 봅니다(다른 기기에서 등록한 카드 포함).
+  useEffect(() => {
+    void syncTasks();
+  }, [syncTasks]);
 
   // 부서 후보는 비셔 목록과 실제 업무에서 모읍니다(추가한 부서도 바로 선택 가능).
   const deptOptions = useMemo(() => {
@@ -344,12 +351,17 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
       onToast("업무 제목을 입력해 주세요");
       return;
     }
+    const person = staff.find((s) => s.id === assignee);
     addTask({ title: title.trim(), dept: newDept, assignee, due: due.trim(), priority, brief });
     setTitle("");
     setBrief("");
     setDue("");
     setFormOpen(false);
-    onToast("업무 카드를 대기 열에 추가했습니다 · 지시사항까지 함께 저장했어요");
+    onToast(
+      person
+        ? `${person.name} 님에게 업무를 전달했습니다 · 대기 열에 추가`
+        : "업무 카드를 대기 열에 추가했습니다",
+    );
   }
 
   function handleCardKey(e: ReactKeyboardEvent, id: string) {
@@ -647,6 +659,26 @@ export default function WorkRoom({ onToast }: { onToast: (m: string) => void }) 
       <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted">
         카드를 누르면 지시사항 상세를 보고 고칠 수 있습니다. 검수 단계 카드는 대표님 확인이 필요한 업무이고, ‘완료
         처리’를 누르면 ‘진행 종료’로 표시됩니다. ‘↩’로 언제든 다시 열 수 있어요.
+      </p>
+
+      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 px-1 text-[10.5px] text-muted/80">
+        <span
+          className={`inline-block h-1.5 w-1.5 rounded-full ${
+            taskSyncMode === "supabase"
+              ? "bg-[#6FA96B]"
+              : taskSyncMode === "offline"
+                ? "bg-[#C98B97]"
+                : "bg-[#D2A64F]"
+          }`}
+          aria-hidden
+        />
+        {taskSyncMode === "supabase"
+          ? "서버(Supabase) 저장 중 · 다른 기기에서도 같은 업무 카드가 보입니다"
+          : taskSyncMode === "memory"
+            ? "서버 데모 저장 중 · Supabase를 연결하면 기기 간에도 유지됩니다(지금도 새로고침에는 남습니다)"
+            : taskSyncMode === "offline"
+              ? "서버에 닿지 않아 브라우저에 저장했습니다 · 연결되면 자동으로 다시 올립니다"
+              : "서버 저장소 연결 확인 중 · 지금은 이 브라우저에 저장됩니다"}
       </p>
 
       {openTask ? (

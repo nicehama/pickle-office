@@ -109,7 +109,11 @@ export default function DispatchModal({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            // 한글 조합 중에는 전송하지 않습니다(중복 전송 방지).
+            const composing =
+              (e.nativeEvent as KeyboardEvent & { isComposing?: boolean }).isComposing ||
+              e.keyCode === 229;
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing) {
               e.preventDefault();
               if (canSend) onSend(text.trim(), target);
             }

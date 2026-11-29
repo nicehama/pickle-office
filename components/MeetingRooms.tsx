@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CATEGORIES,
+  MENTION_ALL,
   Msg,
+  MsgFile,
   ROOMS,
   ROOM_BY_ID,
   Staff,
@@ -20,13 +22,33 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
+const MAX_FILES = 6;
+const MAX_FILE_BYTES = 8 * 1024 * 1024; // 원본 기준
+const MAX_IMAGE_EDGE = 1400;
+
+function escapeRegExp(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function fmtBytes(n: number) {
+  if (!n) return "";
+  if (n < 1024) return `${n}B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)}KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)}MB`;
+}
+
 function renderText(text: string, staff: Staff[]) {
   if (!text) return null;
-  const names = staff.map((s) => s.name).join("|");
-  const parts = text.split(new RegExp(`(@(?:${names}))`, "g"));
+  const names = staff.map((s) => escapeRegExp(s.name)).join("|");
+  const parts = text.split(new RegExp(`(@(?:${escapeRegExp(MENTION_ALL)}|${names}))`, "g"));
   return parts.map((part, i) =>
     part.startsWith("@") ? (
-      <span key={i} className="rounded-md bg-rose-50 px-1 font-semibold text-rose-700">
+      <span
+        key={i}
+        className={`rounded-md px-1 font-semibold ${
+          part === `@${MENTION_ALL}` ? "bg-rose-500 text-white" : "bg-rose-50 text-rose-700"
+        }`}
+      >
         {part}
       </span>
     ) : (
@@ -35,8 +57,58 @@ function renderText(text: string, staff: Staff[]) {
   );
 }
 
+/** 이미지는 브라우저에서 줄여서 저장합니다(iOS HEIC 포함, 실패하면 원본 그대로). */
+function readAsDataUrl(file: File | Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("read_failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image_decode_failed"));
+    img.src = src;
+  });
+}
+
+async function fileToAttachment(file: File): Promise<MsgFile> {
+  const raw = await readAsDataUrl(file);
+  const isImage = file.type.startsWith("image/");
+  if (!isImage) {
+    return { name: file.name, type: file.type || "application/octet-stream", size: file.size, dataUrl: raw };
+  }
+  try {
+    const img = await loadImage(raw);
+    const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(img.width, img.height));
+    if (scale === 1 && raw.length < 700_000) {
+      return { name: file.name, type: file.type, size: file.size, dataUrl: raw };
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no_canvas");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const out = canvas.toDataURL("image/jpeg", 0.72);
+    return {
+      name: file.name.replace(/\.(png|webp|heic|heif|gif)$/i, ".jpg"),
+      type: "image/jpeg",
+      size: Math.round(out.length * 0.75),
+      dataUrl: out,
+    };
+  } catch {
+    return { name: file.name, type: file.type, size: file.size, dataUrl: raw };
+  }
+}
+
 function MessageRow({ msg, staff }: { msg: Msg; staff: Staff[] }) {
   const mine = msg.from === "suho";
+  const everyone = Boolean(staff.length > 1 && msg.mentions && msg.mentions.length >= staff.length);
 
   if (msg.system) {
     return (
@@ -56,6 +128,11 @@ function MessageRow({ msg, staff }: { msg: Msg; staff: Staff[] }) {
           <span className="text-[12px] font-bold text-ink/85">{staffName(msg.from, staff)}</span>
           <span className="text-[10.5px] text-muted">{staffTitle(msg.from, staff)}</span>
           <span className="text-[10.5px] text-muted/70">{fmtTime(msg.at)}</span>
+          {everyone ? (
+            <span className="rounded-full bg-rose-500 px-1.5 py-[1px] text-[9.5px] font-bold text-white">
+              전체 호출
+            </span>
+          ) : null}
         </div>
         <div
           className={`rounded-2xl px-3.5 py-2.5 text-left text-[13px] leading-relaxed ${
@@ -65,6 +142,35 @@ function MessageRow({ msg, staff }: { msg: Msg; staff: Staff[] }) {
           }`}
         >
           {msg.text ? <p className="whitespace-pre-wrap break-words">{renderText(msg.text, staff)}</p> : null}
+
+          {msg.files?.length ? (
+            <div className={`space-y-1.5 ${msg.text ? "mt-2" : ""}`}>
+              {msg.files.map((f, i) =>
+                f.type.startsWith("image/") ? (
+                  <a key={i} href={f.dataUrl} download={f.name} className="block" aria-label={`${f.name} 내려받기`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={f.dataUrl}
+                      alt={f.name}
+                      className="max-h-[240px] w-auto max-w-full rounded-xl border border-line/80 object-contain"
+                    />
+                  </a>
+                ) : (
+                  <a
+                    key={i}
+                    href={f.dataUrl}
+                    download={f.name}
+                    className="flex items-center gap-2 rounded-xl border border-line bg-white px-2.5 py-2 text-[11.5px] font-semibold text-ink/80"
+                  >
+                    <span aria-hidden>📄</span>
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    <span className="shrink-0 text-[10px] font-medium text-muted">{fmtBytes(f.size)}</span>
+                  </a>
+                ),
+              )}
+            </div>
+          ) : null}
+
           {msg.task ? (
             <div className="mt-2 rounded-xl border border-line bg-[#FCF8F1] p-2.5">
               <div className="flex items-center gap-1.5">
@@ -98,7 +204,6 @@ export default function MeetingRooms({
   const messagesMap = useOffice((s) => s.messages);
   const staff = useOffice((s) => s.staff);
   const sendMessage = useOffice((s) => s.sendMessage);
-  const setServerId = useOffice((s) => s.setServerId);
   const mergeServerMessages = useOffice((s) => s.mergeServerMessages);
 
   const room = ROOM_BY_ID[roomId] ?? ROOMS[0];
@@ -111,7 +216,11 @@ export default function MeetingRooms({
   const [taskTitle, setTaskTitle] = useState("");
   const [taskAssignee, setTaskAssignee] = useState<string>("jay");
   const [taskDue, setTaskDue] = useState("");
+  const [attachments, setAttachments] = useState<MsgFile[]>([]);
+  const [reading, setReading] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const sendingRef = useRef(false);
 
   const grouped = useMemo(
     () =>
@@ -131,6 +240,7 @@ export default function MeetingRooms({
     [room.id, room.members, staff],
   );
   const extraMembers = Math.max(0, memberIds.length - 5);
+  const allMentioned = value.includes(`@${MENTION_ALL}`);
 
   useEffect(() => {
     const el = scroller.current;
@@ -183,36 +293,76 @@ export default function MeetingRooms({
     setValue((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@${name} `);
   }
 
-  async function handleSend() {
-    const text = value.trim();
-    const task = taskOpen && taskTitle.trim()
-      ? { title: taskTitle.trim(), assignee: taskAssignee, status: "backlog" as TaskStatus, due: taskDue.trim() || "기한 미정" }
-      : undefined;
-    if (!text && !task) return;
+  async function handleFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    const picked = Array.from(list);
+    if (attachments.length + picked.length > MAX_FILES) {
+      onToast(`첨부는 한 번에 ${MAX_FILES}개까지 올릴 수 있습니다`);
+      return;
+    }
+    const tooBig = picked.find((f) => f.size > MAX_FILE_BYTES);
+    if (tooBig) {
+      onToast(`${tooBig.name} 은(는) 8MB를 넘습니다 · 더 작은 파일을 골라 주세요`);
+      return;
+    }
+    setReading(true);
+    try {
+      const next: MsgFile[] = [];
+      for (const file of picked) {
+        next.push(await fileToAttachment(file));
+      }
+      setAttachments((prev) => [...prev, ...next]);
+    } catch {
+      onToast("첨부를 읽지 못했습니다 · 다시 시도해 주세요");
+    } finally {
+      setReading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
 
-    const mentions = staff.filter((s) => text.includes(`@${s.name}`)).map((s) => s.id);
-    const localId = sendMessage({ room: room.id, from: "suho", text, mentions, task });
+  function removeAttachment(index: number) {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function handleSend() {
+    if (sendingRef.current) return;
+    const text = value.trim();
+    const files = attachments;
+    const task =
+      taskOpen && taskTitle.trim()
+        ? {
+            title: taskTitle.trim(),
+            assignee: taskAssignee,
+            status: "backlog" as TaskStatus,
+            due: taskDue.trim() || "기한 미정",
+          }
+        : undefined;
+    if (!text && !task && files.length === 0) return;
+
+    sendingRef.current = true;
+    setSending(true);
+
+    // @전체 는 모든 비서를 한 번에 부릅니다.
+    const mentions = allMentioned
+      ? staff.map((s) => s.id)
+      : staff.filter((s) => text.includes(`@${s.name}`)).map((s) => s.id);
+
+    sendMessage({ room: room.id, from: "suho", text, mentions, task, files });
+
     setValue("");
+    setAttachments([]);
     setTaskTitle("");
     setTaskDue("");
     setTaskOpen(false);
-    setSending(true);
+    if (allMentioned) onToast(`전체 비서·직원 ${staff.length}명을 한 번에 호출했습니다`);
 
-    try {
-      const res = await fetch("/api/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: room.id, from: "suho", text, mentions, task }),
-      });
-      const data = await res.json();
-      if (data?.ok && data.id) setServerId(room.id, localId, String(data.id));
-      if (data?.mode) setMode(data.mode);
-    } catch {
-      onToast("로컬에 저장했습니다 · 서버 연결은 다음에 재시도합니다");
-    } finally {
+    window.setTimeout(() => {
+      sendingRef.current = false;
       setSending(false);
-    }
+    }, 350);
   }
+
+  const canSend = Boolean(value.trim() || attachments.length || (taskOpen && taskTitle.trim()));
 
   return (
     <div>
@@ -362,6 +512,19 @@ export default function MeetingRooms({
           <div className="border-t border-line/70 bg-paper px-3 pb-3 pt-2.5">
             <div className="mb-2 flex flex-wrap items-center gap-1">
               <span className="text-[10.5px] font-semibold text-muted">멘션</span>
+              <button
+                type="button"
+                onClick={() => insertMention(MENTION_ALL)}
+                aria-pressed={allMentioned}
+                aria-label="전체 비서 호출"
+                className={`inline-flex min-h-[26px] items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
+                  allMentioned
+                    ? "bg-rose-500 text-white"
+                    : "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                }`}
+              >
+                <span aria-hidden>👥</span>@{MENTION_ALL}
+              </button>
               {staff.map((s) => (
                 <button
                   key={s.id}
@@ -390,13 +553,13 @@ export default function MeetingRooms({
             {taskOpen ? (
               <div className="mb-2 grid grid-cols-1 gap-1.5 rounded-2xl border border-line bg-[#FCF8F1] p-2.5 sm:grid-cols-[1fr_120px_100px]">
                 <input
-                  className={`${inputClass} !py-2 !text-[12.5px]`}
+                  className={`${inputClass} !py-2 !text-[16px] sm:!text-[12.5px]`}
                   placeholder="업무 카드 제목"
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
                 />
                 <select
-                  className={`${inputClass} !py-2 !text-[12.5px]`}
+                  className={`${inputClass} !py-2 !text-[16px] sm:!text-[12.5px]`}
                   value={taskAssignee}
                   onChange={(e) => setTaskAssignee(e.target.value)}
                   aria-label="담당 비서"
@@ -408,7 +571,7 @@ export default function MeetingRooms({
                   ))}
                 </select>
                 <input
-                  className={`${inputClass} !py-2 !text-[12.5px]`}
+                  className={`${inputClass} !py-2 !text-[16px] sm:!text-[12.5px]`}
                   placeholder="기한"
                   value={taskDue}
                   onChange={(e) => setTaskDue(e.target.value)}
@@ -416,31 +579,85 @@ export default function MeetingRooms({
               </div>
             ) : null}
 
+            {attachments.length ? (
+              <ul className="mb-2 flex flex-wrap items-end gap-2" aria-label="첨부 미리보기">
+                {attachments.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="relative">
+                    {f.type.startsWith("image/") ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={f.dataUrl}
+                        alt={f.name}
+                        className="h-16 w-16 rounded-xl border border-line object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-16 max-w-[180px] flex-col justify-center gap-0.5 rounded-xl border border-line bg-white px-2 text-[10.5px] font-semibold text-ink/75">
+                        <span aria-hidden>📄</span>
+                        <span className="truncate">{f.name}</span>
+                        <span className="text-[9.5px] font-medium text-muted">{fmtBytes(f.size)}</span>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(i)}
+                      aria-label={`${f.name} 첨부 취소`}
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-ink text-[10px] font-bold text-white"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
             <div className="flex items-end gap-2">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={reading}
+                aria-label="사진·파일 첨부"
+                title="사진·파일 첨부"
+                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-2xl border border-line bg-white text-[18px] text-ink/70 transition hover:border-rose-200 hover:text-rose-700 disabled:opacity-60"
+              >
+                <span aria-hidden>{reading ? "⏳" : "📎"}</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.hwp,.hwpx,.zip,.txt,.csv"
+                className="hidden"
+                aria-label="사진·파일 선택"
+                onChange={(e) => void handleFiles(e.target.files)}
+              />
               <textarea
                 rows={2}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  // 한글 조합 중(IME) 엔터는 전송하지 않습니다 — 두 번 전송되는 버그 방지
+                  const composing =
+                    (e.nativeEvent as KeyboardEvent & { isComposing?: boolean }).isComposing ||
+                    e.keyCode === 229;
+                  if (e.key === "Enter" && !e.shiftKey && !composing) {
                     e.preventDefault();
-                    void handleSend();
+                    handleSend();
                   }
                 }}
                 placeholder={`${room.name}에 남길 메시지 · @로 비서를 부르세요`}
-                className="min-h-[48px] flex-1 resize-none rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[13px] leading-relaxed text-ink outline-none transition placeholder:text-muted/60 focus:border-rose-300 focus:ring-4 focus:ring-rose-100"
+                className="min-h-[48px] flex-1 resize-none rounded-2xl border border-line bg-white px-3.5 py-2.5 text-[16px] leading-relaxed text-ink outline-none transition placeholder:text-muted/60 focus:border-rose-300 focus:ring-4 focus:ring-rose-100 sm:text-[13px]"
               />
               <button
                 type="button"
-                onClick={() => void handleSend()}
-                disabled={sending}
-                className="flex h-[48px] shrink-0 items-center gap-1.5 rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 px-4 text-[13px] font-bold text-white shadow-tab transition active:scale-[0.98] disabled:opacity-60"
+                onClick={handleSend}
+                disabled={sending || !canSend}
+                className="flex h-[48px] shrink-0 items-center gap-1.5 rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 px-4 text-[13px] font-bold text-white shadow-tab transition active:scale-[0.98] disabled:opacity-50"
               >
                 <span aria-hidden>➤</span> 보내기
               </button>
             </div>
             <p className="mt-1.5 text-[10px] text-muted/80">
-              대표님 이름으로 남습니다 · 입력한 내용은 이 브라우저에 저장되고, 같은 내용이 AI 봇 API로도 전달됩니다.
+              대표님 이름으로 남습니다 · 입력·첨부한 내용은 이 브라우저와 서버 채팅 DB에 함께 저장됩니다.
             </p>
           </div>
         </Card>

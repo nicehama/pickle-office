@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { API_ROOMS, listMessages, storageMode } from "@/lib/server-store";
+import { API_ROOMS, deleteMessage, listMessages, storageMode } from "@/lib/server-store";
 
 export const dynamic = "force-dynamic";
 
@@ -35,4 +35,20 @@ export async function GET(request: Request) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
+}
+
+/**
+ * DELETE /api/msgs?id=18
+ * 점검·시험 삼아 남긴 글을 지울 때 씁니다. OFFICE_API_KEY 가 있으면 헤더가 필요합니다.
+ */
+export async function DELETE(request: Request) {
+  const apiKey = process.env.OFFICE_API_KEY;
+  if (apiKey && request.headers.get("x-office-key") !== apiKey) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });
+  const ok = await deleteMessage(id);
+  return NextResponse.json({ ok, id, mode: storageMode() }, { headers: { "Cache-Control": "no-store" } });
 }

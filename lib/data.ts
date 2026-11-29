@@ -165,18 +165,40 @@ export const PRESENCE_META: Record<Presence, { label: string; dot: string; chip:
   offline: { label: "오프라인", dot: "#B3A99A", chip: "bg-[#F1ECE3] text-muted", icon: "○" },
 };
 
+/** 쾌적하마·최정예 공식 로고 (public 기준 경로) */
+export const BRAND_LOGOS = {
+  nicehama: "/brand/hama-face-sm.png",
+  cjy: "/brand/cjy-logo-sm.png",
+} as const;
+
+/** 멘션 칩에서 모든 비서를 한 번에 부르는 토큰 */
+export const MENTION_ALL = "전체";
+
 export interface Category {
   id: string;
   name: string;
   emoji: string;
   desc: string;
+  logo?: string;
 }
 
 export const CATEGORIES: Category[] = [
   { id: "exec", name: "경영", emoji: "🏛", desc: "대표님과 팀장이 결정을 내리는 본부" },
   { id: "dev", name: "개발 프로젝트", emoji: "💻", desc: "개발실에서 진행하는 제품 프로젝트" },
-  { id: "nicehama", name: "쾌적하마", emoji: "🦛", desc: "쾌적하마 사업부의 현장·견적 업무" },
-  { id: "cjy", name: "최정예아카데미", emoji: "🎓", desc: "교육부의 과정·교재·수강생 업무" },
+  {
+    id: "nicehama",
+    name: "쾌적하마",
+    emoji: "🦛",
+    logo: BRAND_LOGOS.nicehama,
+    desc: "쾌적하마 사업부의 현장·견적 업무",
+  },
+  {
+    id: "cjy",
+    name: "최정예아카데미",
+    emoji: "🎓",
+    logo: BRAND_LOGOS.cjy,
+    desc: "교육부의 과정·교재·수강생 업무",
+  },
   { id: "creative", name: "콘텐츠·기획", emoji: "🎨", desc: "뮤즈가 이끄는 콘텐츠·디자인·브랜딩 방" },
 ];
 
@@ -188,6 +210,8 @@ export interface Room {
   desc: string;
   members: string[];
   urgent?: number;
+  /** 쾌적하마·최정예 방은 공식 로고를 그립니다. */
+  logo?: string;
 }
 
 export const ROOMS: Room[] = [
@@ -245,6 +269,7 @@ export const ROOMS: Room[] = [
     name: "쾌적하마 사업부",
     category: "nicehama",
     emoji: "🦛",
+    logo: BRAND_LOGOS.nicehama,
     desc: "현장·고객 응대·일정 조율",
     members: ["jay", "nicehama"],
     urgent: 2,
@@ -254,6 +279,7 @@ export const ROOMS: Room[] = [
     name: "현장·견적",
     category: "nicehama",
     emoji: "🧾",
+    logo: BRAND_LOGOS.nicehama,
     desc: "견적서·자재표·현장 사진",
     members: ["nicehama", "jay"],
   },
@@ -262,6 +288,7 @@ export const ROOMS: Room[] = [
     name: "최정예아카데미 교육부",
     category: "cjy",
     emoji: "🎓",
+    logo: BRAND_LOGOS.cjy,
     desc: "교육과정·교재·수강생 관리",
     members: ["jay", "cjy"],
   },
@@ -270,6 +297,7 @@ export const ROOMS: Room[] = [
     name: "교육운영실",
     category: "cjy",
     emoji: "📚",
+    logo: BRAND_LOGOS.cjy,
     desc: "수업 준비·자료 배포·만족도",
     members: ["cjy", "jay"],
   },
@@ -293,6 +321,17 @@ export const ROOMS: Room[] = [
 ];
 
 export const ROOM_BY_ID = Object.fromEntries(ROOMS.map((r) => [r.id, r])) as Record<string, Room>;
+
+/** 방·부서·비서 id로 브랜드 로고를 찾습니다. 로고가 없으면 undefined(이모지로 대체). */
+export function brandLogo(id: string): string | undefined {
+  const staff = STAFF.find((s) => s.id === id);
+  if (staff?.logo) return staff.logo;
+  const room = ROOM_BY_ID[id];
+  if (room?.logo) return room.logo;
+  const cat = CATEGORIES.find((c) => c.id === id);
+  if (cat?.logo) return cat.logo;
+  return undefined;
+}
 
 /** 사람의 부서·좌석 이름으로 그 사람이 일하는 방 id를 찾습니다. 없으면 전체 지휘실. */
 export function roomIdForStaff(s: { id: string; dept: string; room: string }): string {
@@ -324,6 +363,8 @@ export interface Task {
   brief?: string;
   /** 마지막으로 지시사항을 고친 시각(ISO). */
   updatedAt?: string;
+  /** 아직 서버(작업실 DB)에 올리지 못한 카드 */
+  pendingSync?: boolean;
 }
 
 export interface ChatTask {
@@ -331,6 +372,14 @@ export interface ChatTask {
   assignee: StaffId;
   status: TaskStatus;
   due?: string;
+}
+
+export interface MsgFile {
+  name: string;
+  type: string;
+  size: number;
+  /** 미리보기·다운로드용 data URL (이미지는 브라우저에서 축소 후 저장) */
+  dataUrl: string;
 }
 
 export interface Msg {
@@ -341,6 +390,7 @@ export interface Msg {
   text: string;
   mentions?: StaffId[];
   task?: ChatTask;
+  files?: MsgFile[];
   system?: boolean;
   serverId?: string;
 }

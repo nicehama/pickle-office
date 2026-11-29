@@ -7,6 +7,7 @@ import {
   ChatTask,
   Memo,
   Msg,
+  MsgFile,
   SEED_MEMOS,
   SEED_MESSAGES,
   SEED_TASKS,
@@ -23,7 +24,10 @@ export interface AddMessageInput {
   text: string;
   mentions?: StaffId[];
   task?: ChatTask;
+  files?: MsgFile[];
   system?: boolean;
+  /** false 면 서버로 보내지 않고 브라우저에만 남깁니다(시스템 알림 등). */
+  persist?: boolean;
 }
 
 export interface AddStaffInput {
@@ -36,6 +40,8 @@ export interface AddStaffInput {
   color: string;
 }
 
+type SyncMode = "unknown" | "supabase" | "memory" | "offline";
+
 interface OfficeState {
   hydrated: boolean;
   staff: Staff[];
@@ -44,11 +50,14 @@ interface OfficeState {
   memos: Memo[];
   pings: Record<string, number>;
   lastRoom: string;
+  taskSyncMode: SyncMode;
+  pendingTaskDeletes: string[];
   setHydrated: (v: boolean) => void;
   addStaff: (input: AddStaffInput) => string;
   sendMessage: (input: AddMessageInput) => string;
   setServerId: (room: string, id: string, serverId: string) => void;
   mergeServerMessages: (room: string, msgs: Msg[]) => number;
+  syncTasks: () => Promise<{ mode: SyncMode; fromServer: number; pushed: number }>;
   moveTask: (id: string, status: TaskStatus) => void;
   addTask: (input: {
     title: string;
@@ -57,7 +66,7 @@ interface OfficeState {
     due: string;
     priority: Task["priority"];
     brief?: string;
-  }) => void;
+  }) => Task;
   updateTask: (id: string, patch: Partial<Omit<Task, "id">>) => void;
   deleteTask: (id: string) => void;
   addMemo: (input: { title: string; body: string; tag: string }) => void;
@@ -74,16 +83,44 @@ const nextStep: Record<TaskStatus, TaskStatus> = {
   done: "backlog",
 };
 
+/** 업무 카드를 서버(작업실 DB)에 저장합니다. 실패해도 브라우저 저장은 그대로 유지됩니다. */
+async function pushTask(task: Task, notify: boolean): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    const res = await fetch("/api/tasks", {
+      method: notify ? "POST" : "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ task, notify }),
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => null);
+    return Boolean(data?.ok);
+  } catch {
+    return false;
+  }
+}
+
+async function removeTaskRemote(id: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await fetch(`/api/tasks?id=${encodeURIComponent(id)}`, { method: "DELETE", cache: "no-store" });
+  } catch {
+    /* 다음 동기화 때 다시 시도합니다 */
+  }
+}
+
 export const useOffice = create<OfficeState>()(
   persist(
     (set, get) => ({
       hydrated: false,
       staff: BASE_STAFF,
       messages: SEED_MESSAGES,
-      tasks: SEED_TASKS,
+      tasks: SEED_TASKS.map((t) => ({ ...t, pendingSync: true })),
       memos: SEED_MEMOS,
       pings: {},
       lastRoom: "all",
+      taskSyncMode: "unknown",
+      pendingTaskDeletes: [],
       setHydrated: (v) => set({ hydrated: v }),
       addStaff: (input) => {
         const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -118,6 +155,7 @@ export const useOffice = create<OfficeState>()(
           room: "all",
           from: "jay",
           system: true,
+          persist: false,
           text: `✨ ${person.name} 님이 ${person.dept} · ${person.title}(으)로 합류했습니다.`,
           mentions: [person.id],
         });
@@ -133,12 +171,39 @@ export const useOffice = create<OfficeState>()(
           text: input.text,
           mentions: input.mentions,
           task: input.task,
+          files: input.files,
           system: input.system,
         };
         set((s) => ({
           messages: { ...s.messages, [input.room]: [...(s.messages[input.room] ?? []), msg] },
           lastRoom: input.room,
         }));
+
+        // 시스템 알림이 아니면 서버(채팅 DB)에도 같은 글이 남습니다.
+        // 서버 id를 받아 붙여 두므로 다른 기기에서 받아온 사본과 겹쳐 보이지 않습니다.
+        const shouldPersist = input.persist !== false && !input.system;
+        if (shouldPersist && typeof window !== "undefined") {
+          void fetch("/api/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({
+              room: input.room,
+              from: input.from,
+              text: input.text,
+              mentions: input.mentions ?? [],
+              task: input.task,
+              files: input.files ?? [],
+            }),
+          })
+            .then((r) => r.json())
+            .then((d) => {
+              if (d?.ok && d.id) get().setServerId(input.room, id, String(d.id));
+            })
+            .catch(() => {
+              /* 오프라인이어도 브라우저 저장은 유지됩니다 */
+            });
+        }
         return id;
       },
       setServerId: (room, id, serverId) =>
@@ -157,32 +222,84 @@ export const useOffice = create<OfficeState>()(
         }
         return fresh.length;
       },
-      moveTask: (id, status) =>
-        set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, status } : t)) })),
-      addTask: (input) =>
+      syncTasks: async () => {
+        if (typeof window === "undefined") return { mode: "offline" as SyncMode, fromServer: 0, pushed: 0 };
+        // 브라우저 저장(localStorage)을 먼저 읽은 뒤에 서버와 맞춥니다.
+        if (!get().hydrated) return { mode: "unknown" as SyncMode, fromServer: 0, pushed: 0 };
+        try {
+          const res = await fetch("/api/tasks", { cache: "no-store" });
+          const data = await res.json();
+          if (!data?.ok) throw new Error("bad_response");
+          const mode: SyncMode = data.mode === "supabase" ? "supabase" : "memory";
+          const server: Task[] = Array.isArray(data.tasks) ? data.tasks : [];
+          const local = get().tasks;
+          const deleted = new Set(get().pendingTaskDeletes);
+          const serverList = server.filter((t) => !deleted.has(t.id));
+          const serverIds = new Set(serverList.map((t) => t.id));
+          const pending = local.filter((t) => t.pendingSync && !serverIds.has(t.id));
+
+          // 서버 카드가 기준이고, 아직 못 올린 로컬 카드는 위에 남겨 이어서 올립니다.
+          set({ tasks: [...pending, ...serverList], taskSyncMode: mode });
+
+          let pushed = 0;
+          for (const task of pending) {
+            const ok = await pushTask(task, false);
+            if (ok) {
+              pushed += 1;
+              set((s) => ({
+                tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, pendingSync: false } : t)),
+              }));
+            }
+          }
+          return { mode, fromServer: serverList.length, pushed };
+        } catch {
+          set({ taskSyncMode: "offline" });
+          return { mode: "offline" as SyncMode, fromServer: 0, pushed: 0 };
+        }
+      },
+      moveTask: (id, status) => {
         set((s) => ({
-          tasks: [
-            {
-              id: `t-new-${Date.now()}`,
-              title: input.title,
-              dept: input.dept,
-              assignee: input.assignee,
-              status: "backlog",
-              due: input.due || "기한 미정",
-              priority: input.priority,
-              brief: input.brief?.trim() || undefined,
-              updatedAt: new Date().toISOString(),
-            },
-            ...s.tasks,
-          ],
-        })),
-      updateTask: (id, patch) =>
+          tasks: s.tasks.map((t) => (t.id === id ? { ...t, status, updatedAt: new Date().toISOString() } : t)),
+        }));
+        const task = get().tasks.find((t) => t.id === id);
+        if (task) void pushTask(task, false);
+      },
+      addTask: (input) => {
+        const task: Task = {
+          id: `t-new-${Date.now()}`,
+          title: input.title,
+          dept: input.dept,
+          assignee: input.assignee,
+          status: "backlog",
+          due: input.due || "기한 미정",
+          priority: input.priority,
+          brief: input.brief?.trim() || undefined,
+          updatedAt: new Date().toISOString(),
+          pendingSync: true,
+        };
+        set((s) => ({ tasks: [task, ...s.tasks] }));
+        // 서버 저장 + 담당 비서 방에 업무 알림·멘션을 바로 남깁니다(notify).
+        void pushTask(task, true).then((ok) => {
+          if (ok) set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, pendingSync: false } : t)) }));
+        });
+        return task;
+      },
+      updateTask: (id, patch) => {
         set((s) => ({
           tasks: s.tasks.map((t) =>
             t.id === id ? { ...t, ...patch, updatedAt: new Date().toISOString() } : t,
           ),
-        })),
-      deleteTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
+        }));
+        const task = get().tasks.find((t) => t.id === id);
+        if (task) void pushTask(task, false);
+      },
+      deleteTask: (id) => {
+        set((s) => ({
+          tasks: s.tasks.filter((t) => t.id !== id),
+          pendingTaskDeletes: [...s.pendingTaskDeletes.slice(-199), id],
+        }));
+        void removeTaskRemote(id);
+      },
       addMemo: (input) =>
         set((s) => ({
           memos: [
@@ -206,7 +323,6 @@ export const useOffice = create<OfficeState>()(
           room: "all",
           from: "jay",
           text: `📣 ${name} 님 호출 — 지휘실에서 확인 부탁합니다. (원클릭 핑)`,
-          system: true,
           mentions: [staffId],
         });
         set((s) => ({ pings: { ...s.pings, [staffId]: (s.pings[staffId] ?? 0) + 1 } }));
@@ -216,7 +332,7 @@ export const useOffice = create<OfficeState>()(
         set({
           staff: BASE_STAFF,
           messages: SEED_MESSAGES,
-          tasks: SEED_TASKS,
+          tasks: SEED_TASKS.map((t) => ({ ...t, pendingSync: true })),
           memos: SEED_MEMOS,
           pings: {},
           lastRoom: "all",
@@ -224,11 +340,21 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
-      version: 2,
+      version: 3,
       skipHydration: true,
       migrate: (persisted: any) => {
-        // v1(비서 5명) 저장본에는 staff가 없습니다 → 기본 6명으로 채웁니다.
-        return { ...persisted, staff: persisted?.staff?.length ? persisted.staff : BASE_STAFF };
+        // v1(비서 5명)에는 staff가 없고, v2 이전 저장본에는 공식 로고·서버 동기화 표시가 없습니다.
+        const baseById = new Map(BASE_STAFF.map((s) => [s.id, s]));
+        const staff = (persisted?.staff?.length ? persisted.staff : BASE_STAFF).map((s: any) => {
+          const base = baseById.get(s.id);
+          if (!base) return s;
+          return { ...s, logo: s.logo ?? base.logo, emoji: s.emoji ?? base.emoji };
+        });
+        const tasks = (persisted?.tasks?.length ? persisted.tasks : SEED_TASKS).map((t: any) => ({
+          ...t,
+          pendingSync: true,
+        }));
+        return { ...persisted, staff, tasks };
       },
       partialize: (s) => ({
         staff: s.staff,
@@ -237,6 +363,7 @@ export const useOffice = create<OfficeState>()(
         memos: s.memos,
         pings: s.pings,
         lastRoom: s.lastRoom,
+        pendingTaskDeletes: s.pendingTaskDeletes,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHydrated(true);

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SPACES } from "@/lib/data";
 import { useOffice } from "@/lib/store";
-import { Avatar, Card, Chip, GhostButton, PrimaryButton, SectionHead } from "./ui";
+import { Avatar, BrandLogo, Card, Chip, GhostButton, PrimaryButton, SectionHead } from "./ui";
 import type { TabId } from "./TabNav";
 
 export default function OfficeMap({
@@ -37,7 +37,7 @@ export default function OfficeMap({
         desc={`대표실 · 지휘실 · 대회의실 · 부서 오피스 · 라운지, 다섯 공간에서 비서·직원 ${staff.length}명이 움직입니다.`}
         right={
           <PrimaryButton onClick={onDispatch} className="whitespace-nowrap !px-3.5 !text-[12.5px]">
-            <span aria-hidden>🐻</span> 지휘실에서 지시하기
+            <BrandLogo size={17} /> 지휘실에서 지시하기
           </PrimaryButton>
         }
       />
