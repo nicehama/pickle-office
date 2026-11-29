@@ -177,7 +177,7 @@ function TaskDetail({
                 {staff.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
-                    {s.dept ? ` · ${s.dept}` : ""}
+                    {s.dept && s.dept !== s.name ? ` · ${s.dept}` : ""}
                   </option>
                 ))}
                 {staff.some((s) => s.id === draft.assignee) ? null : (

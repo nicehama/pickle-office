@@ -79,7 +79,6 @@ export function Avatar({
           alt=""
           width={size}
           height={size}
-          loading="lazy"
           decoding="async"
           draggable={false}
           className="h-full w-full select-none object-contain"
@@ -112,7 +111,6 @@ export function BrandMark({
         alt=""
         width={size}
         height={size}
-        loading="lazy"
         decoding="async"
         draggable={false}
         className={`inline-block shrink-0 select-none rounded-full object-contain ${className}`}
