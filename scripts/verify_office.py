@@ -17,6 +17,8 @@ from playwright.async_api import async_playwright
 BASE = os.environ.get("BASE", "https://pickle-office-khaki.vercel.app")
 OUT = os.environ.get("OUT", "/workspace/downloads/2026-11-29")
 RUN_ADD = os.environ.get("RUN_ADD", "1") == "1"
+# 라이브 방에 시험 글을 남기지 않도록 기본은 읽기만 합니다(쓰기 점검은 RUN_API=1).
+RUN_API = os.environ.get("RUN_API", "0") == "1"
 os.makedirs(OUT, exist_ok=True)
 
 results = []
@@ -27,12 +29,16 @@ def check(label, ok, detail=""):
 
 
 def api_check():
+    if not RUN_API:
+        check("API 쓰기 점검 생략(읽기 전용)", True, "RUN_API=1 이면 /api/send·/api/ping 까지 확인")
     try:
         with urllib.request.urlopen(f"{BASE}/api/msgs?room=all", timeout=25) as r:
             data = json.loads(r.read())
         check("API /api/msgs", r.status == 200 and data.get("ok"), data.get("mode"))
     except Exception as e:  # noqa: BLE001
         check("API /api/msgs", False, e)
+    if not RUN_API:
+        return
     try:
         payload = json.dumps({
             "room": "creative",
