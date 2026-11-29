@@ -24,7 +24,8 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
 
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // 원본 기준
-const MAX_IMAGE_EDGE = 1400;
+// 브라우저 저장(localStorage)과 서버 전송을 같이 쓰므로 메시지 한 건의 첨부 용량을 제한합니다.
+const MAX_ATTACH_CHARS = 2_400_000; // data URL 문자수 합계(약 1.8MB)
 
 function escapeRegExp(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -84,17 +85,27 @@ async function fileToAttachment(file: File): Promise<MsgFile> {
   }
   try {
     const img = await loadImage(raw);
-    const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(img.width, img.height));
-    if (scale === 1 && raw.length < 700_000) {
+    if (raw.length < 500_000) {
       return { name: file.name, type: file.type, size: file.size, dataUrl: raw };
     }
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("no_canvas");
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const out = canvas.toDataURL("image/jpeg", 0.72);
+    // 큰 사진은 저장 공간을 아끼기 위해 단계적으로 줄입니다.
+    const steps: Array<[number, number]> = [
+      [1400, 0.72],
+      [1200, 0.62],
+      [1000, 0.5],
+    ];
+    let out = raw;
+    for (const [edge, quality] of steps) {
+      const scale = Math.min(1, edge / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no_canvas");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      out = canvas.toDataURL("image/jpeg", quality);
+      if (out.length < 500_000) break;
+    }
     return {
       name: file.name.replace(/\.(png|webp|heic|heif|gif)$/i, ".jpg"),
       type: "image/jpeg",
@@ -308,10 +319,17 @@ export default function MeetingRooms({
     setReading(true);
     try {
       const next: MsgFile[] = [];
+      let total = attachments.reduce((n, f) => n + f.dataUrl.length, 0);
       for (const file of picked) {
-        next.push(await fileToAttachment(file));
+        const att = await fileToAttachment(file);
+        total += att.dataUrl.length;
+        if (total > MAX_ATTACH_CHARS) {
+          onToast("첨부 용량이 너무 큽니다 · 사진 수를 줄이거나 작은 파일로 다시 시도해 주세요");
+          break;
+        }
+        next.push(att);
       }
-      setAttachments((prev) => [...prev, ...next]);
+      if (next.length) setAttachments((prev) => [...prev, ...next]);
     } catch {
       onToast("첨부를 읽지 못했습니다 · 다시 시도해 주세요");
     } finally {
