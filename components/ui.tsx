@@ -58,10 +58,11 @@ export function Avatar({
   const isSuho = id === "suho";
   const emoji = isSuho ? "👤" : person?.emoji ?? "🤖";
   const bg = isSuho ? "#F0E2C9" : person?.color ?? "#D9D1C4";
+  const logo = isSuho ? undefined : person?.logo;
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-full ${
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full ${
         ring ? "ring-2 ring-white" : ""
       } ${className}`}
       style={{
@@ -72,7 +73,56 @@ export function Avatar({
         lineHeight: 1,
       }}
     >
-      {emoji}
+      {logo ? (
+        <img
+          src={logo}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="h-full w-full select-none object-contain"
+        />
+      ) : (
+        emoji
+      )}
+    </span>
+  );
+}
+
+/** 브랜드 로고가 있으면 로고를, 없으면 이모지를 그립니다(회의실·부서 묶음 제목 등). */
+export function BrandMark({
+  id,
+  size = 16,
+  fallback,
+  className = "",
+}: {
+  id: string;
+  size?: number;
+  fallback?: string;
+  className?: string;
+}) {
+  const staff = useOffice((s) => s.staff);
+  const logo = (staff.find((p) => p.id === id) ?? STAFF_BY_ID[id])?.logo;
+  if (logo) {
+    return (
+      <img
+        src={logo}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className={`inline-block shrink-0 select-none rounded-full object-contain ${className}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <span aria-hidden className={`shrink-0 ${className}`}>
+      {fallback ?? "•"}
     </span>
   );
 }

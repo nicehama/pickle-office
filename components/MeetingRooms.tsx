@@ -11,7 +11,7 @@ import {
 } from "@/lib/data";
 import { fmtTime } from "@/lib/format";
 import { useOffice } from "@/lib/store";
-import { Avatar, Card, Chip, GhostButton, SectionHead, inputClass, staffName, staffTitle } from "./ui";
+import { Avatar, BrandMark, Card, Chip, GhostButton, SectionHead, inputClass, staffName, staffTitle } from "./ui";
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
   backlog: "대기",
@@ -242,7 +242,9 @@ export default function MeetingRooms({
                     : "border border-line bg-white text-ink/70"
                 }`}
               >
-                <span aria-hidden>{r.emoji}</span>
+                <span className="flex h-[16px] w-[16px] items-center justify-center text-[13px]" aria-hidden>
+                  <BrandMark id={r.id} size={15} fallback={r.emoji} />
+                </span>
                 {r.name}
                 {r.urgent ? (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-100 px-1 text-[10px] text-rose-700">
@@ -259,7 +261,9 @@ export default function MeetingRooms({
           {grouped.map((cat) => (
             <div key={cat.id} className="mb-2.5 last:mb-0">
               <p className="px-2 pb-1 pt-1.5 text-[10.5px] font-bold tracking-[0.12em] text-muted/80">
-                {cat.emoji} {cat.name}
+                <span className="inline-flex items-center gap-1">
+                  <BrandMark id={cat.id} size={12} fallback={cat.emoji} /> {cat.name}
+                </span>
               </p>
               <div className="space-y-1">
                 {cat.rooms.map((r) => {
@@ -274,8 +278,8 @@ export default function MeetingRooms({
                         active ? "bg-rose-50 ring-1 ring-rose-200" : "hover:bg-[#F8F2E9]"
                       }`}
                     >
-                      <span className="text-[15px]" aria-hidden>
-                        {r.emoji}
+                      <span className="flex h-[18px] w-[18px] items-center justify-center text-[15px]" aria-hidden>
+                        <BrandMark id={r.id} size={17} fallback={r.emoji} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate text-[12.5px] font-bold ${active ? "text-rose-700" : "text-ink/85"}`}>
@@ -303,7 +307,7 @@ export default function MeetingRooms({
         <Card className="flex h-[600px] flex-col overflow-hidden lg:h-[660px]">
           <div className="flex items-center gap-2.5 border-b border-line/70 px-3.5 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-[18px]" aria-hidden>
-              {room.emoji}
+              <BrandMark id={room.id} size={24} fallback={room.emoji} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
@@ -365,7 +369,9 @@ export default function MeetingRooms({
                   onClick={() => insertMention(s.name)}
                   className="inline-flex min-h-[26px] items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-[10.5px] font-semibold text-ink/70 transition hover:border-rose-200 hover:text-rose-700"
                 >
-                  <span aria-hidden>{s.emoji}</span>
+                  <span className="flex h-[14px] w-[14px] items-center justify-center" aria-hidden>
+                    <BrandMark id={s.id} size={13} fallback={s.emoji} />
+                  </span>
                   {s.name}
                 </button>
               ))}

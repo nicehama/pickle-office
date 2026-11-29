@@ -50,7 +50,15 @@ interface OfficeState {
   setServerId: (room: string, id: string, serverId: string) => void;
   mergeServerMessages: (room: string, msgs: Msg[]) => number;
   moveTask: (id: string, status: TaskStatus) => void;
-  addTask: (input: { title: string; dept: string; assignee: StaffId; due: string; priority: Task["priority"] }) => void;
+  addTask: (input: {
+    title: string;
+    dept: string;
+    assignee: StaffId;
+    due: string;
+    priority: Task["priority"];
+    brief?: string;
+  }) => void;
+  updateTask: (id: string, patch: Partial<Omit<Task, "id">>) => void;
   deleteTask: (id: string) => void;
   addMemo: (input: { title: string; body: string; tag: string }) => void;
   togglePin: (id: string) => void;
@@ -162,9 +170,17 @@ export const useOffice = create<OfficeState>()(
               status: "backlog",
               due: input.due || "기한 미정",
               priority: input.priority,
+              brief: input.brief?.trim() || undefined,
+              updatedAt: new Date().toISOString(),
             },
             ...s.tasks,
           ],
+        })),
+      updateTask: (id, patch) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) =>
+            t.id === id ? { ...t, ...patch, updatedAt: new Date().toISOString() } : t,
+          ),
         })),
       deleteTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
       addMemo: (input) =>

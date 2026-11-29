@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { StaffId } from "@/lib/data";
 import { useOffice } from "@/lib/store";
-import { Avatar, Chip, GhostButton, PrimaryButton, inputClass } from "./ui";
+import { Avatar, BrandMark, Chip, GhostButton, PrimaryButton, inputClass } from "./ui";
 
 const TEMPLATES = [
   "오늘 우선순위 세 건만 정리해서 보고해 주세요.",
@@ -95,7 +95,9 @@ export default function DispatchModal({
                 target === s.id ? "bg-rose-500 text-white" : "border border-line bg-white text-ink/65"
               }`}
             >
-              <span aria-hidden>{s.emoji}</span>
+              <span className="flex h-[14px] w-[14px] items-center justify-center" aria-hidden>
+                <BrandMark id={s.id} size={13} fallback={s.emoji} />
+              </span>
               {s.name}
             </button>
           ))}

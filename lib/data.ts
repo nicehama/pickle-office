@@ -20,6 +20,8 @@ export interface Staff {
   note: string;
   /** ai = AI 비서(한도 집계 대상) · human = 사람 직원 */
   kind: StaffKind;
+  /** 실제 브랜드 로고 이미지(public 기준 경로). 있으면 이모지 대신 로고를 그립니다. */
+  logo?: string;
   /** 대표님이 직접 추가한 멤버 */
   custom?: boolean;
 }
@@ -47,6 +49,7 @@ export const STAFF: Staff[] = [
     id: "nicehama",
     name: "쾌적하마",
     emoji: "🦛",
+    logo: "/brand/hama-face.png",
     color: "#8FAE85",
     title: "사업부장",
     dept: "쾌적하마 사업부",
@@ -65,6 +68,7 @@ export const STAFF: Staff[] = [
     id: "cjy",
     name: "최정예",
     emoji: "🎓",
+    logo: "/brand/cjy-logo.png",
     color: "#C9A97C",
     title: "교육부장",
     dept: "최정예아카데미 교육부",
@@ -316,6 +320,10 @@ export interface Task {
   status: TaskStatus;
   due: string;
   priority: "high" | "normal" | "low";
+  /** 대표님이 직접 적은 세부 지시사항(여러 줄 가능). */
+  brief?: string;
+  /** 마지막으로 지시사항을 고친 시각(ISO). */
+  updatedAt?: string;
 }
 
 export interface ChatTask {
@@ -616,6 +624,8 @@ export const SEED_TASKS: Task[] = [
     status: "doing",
     due: "오늘 18:00",
     priority: "high",
+    brief:
+      "피클 스튜디오 편집 화면에서 자막·성우 기능을 실제 영상으로 확인해 주세요.\n· 3분 이상 긴 영상에서 자막 타임라인이 밀리지 않는지\n· 성우 음성과 자막이 동시에 나올 때 겹침이 없는지\n· 모바일 390px에서 버튼이 잘리지 않는지\n문제가 있으면 화면 캡처와 함께 이 카드에 정리해 두세요.",
   },
   {
     id: "t-2",
@@ -634,6 +644,8 @@ export const SEED_TASKS: Task[] = [
     status: "review",
     due: "오늘 14:00",
     priority: "high",
+    brief:
+      "쾌적하마 견적서 2건 초안을 최신 단가표 기준으로 회신 준비해 주세요.\n· 자재비·공임비를 항목별로 나눠서 표기\n· 현장 사진은 부품별로 태그해서 첨부\n· 발송 전 대표님 확인을 받은 뒤 고객에게 전달합니다.",
   },
   {
     id: "t-4",
@@ -643,6 +655,8 @@ export const SEED_TASKS: Task[] = [
     status: "doing",
     due: "오늘 17:00",
     priority: "normal",
+    brief:
+      "12월 교육 과정 안내문을 만들어 주세요.\n· 과정명·기간·수강료·신청 방법을 한 장에 정리\n· 교재 표지 시안도 함께 준비\n· 수강생에게 문자로 나가기 전에 대표님 확인을 받습니다.",
   },
   {
     id: "t-5",
