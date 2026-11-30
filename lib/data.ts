@@ -20,6 +20,8 @@ export interface Staff {
   note: string;
   /** ai = AI 비서(한도 집계 대상) · human = 사람 직원 */
   kind: StaffKind;
+  /** 세무·경리 전담 AI — 비서현황·경영·세무 탭에 배지로 표시됩니다. */
+  taxLead?: boolean;
   /** 실제 브랜드 로고 이미지(public 기준 경로). 있으면 이모지 대신 로고를 그립니다. */
   logo?: string;
   /** 대표님이 직접 추가한 멤버 */
@@ -88,9 +90,9 @@ export const STAFF: Staff[] = [
     name: "부이",
     emoji: "🐳",
     color: "#5F86A0",
-    title: "개발실장",
+    title: "개발실장·세무",
     dept: "개발실",
-    duty: "아키텍처 · API · 실시간 연동",
+    duty: "세무·경리 전담 · 아키텍처 · API",
     room: "개발실",
     presence: "idle",
     lastSeen: "24분 전",
@@ -98,8 +100,9 @@ export const STAFF: Staff[] = [
     quotaUsed: 71,
     quotaTotal: 120,
     avgResp: "26초",
-    note: "API·데이터 구조를 설계하고 배포 전 점검을 맡습니다.",
+    note: "세무 전담 AI — 세무 일정·절세 체크·매입매출 보고를 점검하고, API·데이터 구조도 함께 맡습니다.",
     kind: "ai",
+    taxLead: true,
   },
   {
     id: "keyring",

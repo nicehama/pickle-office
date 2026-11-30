@@ -6,6 +6,7 @@ import TabNav, { TabId } from "@/components/TabNav";
 import OfficeMap from "@/components/OfficeMap";
 import MeetingRooms from "@/components/MeetingRooms";
 import WorkRoom from "@/components/WorkRoom";
+import BizCenter from "@/components/BizCenter";
 import StaffStatus from "@/components/StaffStatus";
 import AiLimits from "@/components/AiLimits";
 import MemoPad from "@/components/MemoPad";
@@ -104,6 +105,7 @@ export default function Home() {
           <MeetingRooms roomId={room} setRoomId={setRoom} onToast={setToast} onOpenApi={() => setApiOpen(true)} />
         ) : null}
         {tab === "work" ? <WorkRoom onToast={setToast} /> : null}
+        {tab === "biz" ? <BizCenter onToast={setToast} /> : null}
         {tab === "staff" ? <StaffStatus onToast={setToast} onGoRoom={openRoom} /> : null}
         {tab === "ai" ? <AiLimits onToast={setToast} /> : null}
         {tab === "memo" ? <MemoPad onToast={setToast} /> : null}

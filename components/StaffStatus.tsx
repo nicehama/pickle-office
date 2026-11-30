@@ -125,6 +125,26 @@ export default function StaffStatus({
         </div>
       </Card>
 
+      {staff.some((s) => s.taxLead) ? (
+        <Card className="mb-2.5 border-sky-300/70 bg-sky-100/40 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white px-2 py-[3px] text-[10.5px] font-bold text-sky-600">🧾 세무 전담 AI 지정</span>
+            {staff
+              .filter((s) => s.taxLead)
+              .map((s) => (
+                <span key={s.id} className="flex items-center gap-1.5">
+                  <Avatar id={s.id} size={24} />
+                  <span className="text-[12px] font-bold text-ink">{s.name}</span>
+                  <span className="text-[10px] text-muted">{s.title}</span>
+                </span>
+              ))}
+            <span className="ml-auto text-[10px] leading-relaxed text-muted">
+              경영·세무 탭의 세무 일정·절세 체크·매입매출 보고를 점검합니다
+            </span>
+          </div>
+        </Card>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {staff.map((s) => {
           const percent = s.quotaTotal ? Math.round((s.quotaUsed / s.quotaTotal) * 100) : 0;
@@ -136,6 +156,11 @@ export default function StaffStatus({
                   <div className="flex items-center gap-1">
                     <h3 className="truncate text-[14px] font-bold text-ink">{s.name}</h3>
                     {s.id === "jay" ? <span aria-hidden>👑</span> : null}
+                    {s.taxLead ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sky-100 px-1.5 py-[1px] text-[9.5px] font-bold text-sky-600">
+                        🧾 세무 전담 AI
+                      </span>
+                    ) : null}
                     <span className="ml-auto shrink-0">
                       <PresenceBadge presence={s.presence} />
                     </span>

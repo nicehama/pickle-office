@@ -1,11 +1,12 @@
 "use client";
 
-export type TabId = "map" | "meeting" | "work" | "staff" | "ai" | "memo";
+export type TabId = "map" | "meeting" | "work" | "biz" | "staff" | "ai" | "memo";
 
 export const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: "map", label: "오피스 맵", icon: "🏢" },
   { id: "meeting", label: "회의실", icon: "💬" },
   { id: "work", label: "작업실", icon: "🗂" },
+  { id: "biz", label: "경영·세무", icon: "💼" },
   { id: "staff", label: "비서현황", icon: "👥" },
   { id: "ai", label: "AI한도", icon: "📊" },
   { id: "memo", label: "메모", icon: "📝" },
@@ -27,7 +28,7 @@ export default function TabNav({
       aria-label="비서실 탭"
       className="mt-4 rounded-[26px] border border-white/80 bg-paper/95 p-1.5 shadow-office"
     >
-      <div className="grid grid-cols-3 gap-1 sm:grid-cols-6">
+      <div className="grid grid-cols-3 gap-1 sm:grid-cols-7">
         {TABS.map((t) => {
           const isActive = active === t.id;
           const badge = t.id === "meeting" ? urgentRooms : t.id === "work" ? openTasks : 0;
@@ -37,7 +38,7 @@ export default function TabNav({
               type="button"
               aria-pressed={isActive}
               onClick={() => onChange(t.id)}
-              className={`relative flex min-h-[50px] items-center justify-center gap-1.5 rounded-[20px] px-2 text-[13px] font-bold transition-all duration-200 sm:text-[13.5px] ${
+              className={`relative flex min-h-[50px] items-center justify-center gap-1 rounded-[20px] px-1.5 text-[12.5px] font-bold transition-all duration-200 sm:gap-1 sm:text-[12px] lg:text-[13.5px] ${
                 isActive
                   ? "bg-gradient-to-b from-rose-300 to-rose-500 text-white shadow-tab"
                   : "text-ink/65 hover:bg-rose-50/70 hover:text-rose-700"
