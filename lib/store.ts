@@ -348,12 +348,13 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
-      version: 4,
+      version: 5,
       skipHydration: true,
       migrate: (persisted: any) => {
         // v1(비서 5명)에는 staff가 없고, v2 이전 저장본에는 공식 로고·서버 동기화 표시가 없습니다.
         // v4: 기본 비서의 직책·담당·안내 문구·세무 전담 표시는 새 정의를 따르고,
-        //     사용량·상태 같은 저장값만 남깁니다(부이를 세무 전담 AI로 지정).
+        //     사용량·상태 같은 저장값만 남깁니다.
+        // v5: 세무 전담 AI 지정을 부이 → 제이(팀장)로 이동(부이 배지 해제).
         const baseById = new Map(BASE_STAFF.map((s) => [s.id, s]));
         const staff = (persisted?.staff?.length ? persisted.staff : BASE_STAFF).map((s: any) => {
           const base = baseById.get(s.id);

@@ -139,7 +139,7 @@ export default function StaffStatus({
                 </span>
               ))}
             <span className="ml-auto text-[10px] leading-relaxed text-muted">
-              경영·세무 탭의 세무 일정·절세 체크·매입매출 보고를 점검합니다
+              경영·세무 탭의 세무 일정·절세 체크·매입매출 보고를 팀장이 직접 점검합니다
             </span>
           </div>
         </Card>

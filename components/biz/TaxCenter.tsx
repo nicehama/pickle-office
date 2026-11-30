@@ -44,27 +44,28 @@ function TaxAiCard({
   return (
     <Card className="p-3">
       <div className="flex items-start gap-2.5">
-        <Avatar id="bui" size={42} ring />
+        <Avatar id="jay" size={42} ring />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="text-[14px] font-bold text-ink">부이 (bui)</p>
+            <p className="text-[14px] font-bold text-ink">제이 (팀장)</p>
             <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-[2px] text-[10px] font-bold text-sky-600">
               🧾 세무 전담 AI
             </span>
             <Chip tone="sage">AI</Chip>
           </div>
           <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
-            비서현황에서 세무 전담 AI로 지정된 비서입니다. 세무 일정·절세 체크리스트·매입매출 요약을 모아 신고 전 점검과
-            보고를 맡습니다. 급여·원천세처럼 대표님 확인이 필요한 결정은 대표실로 올립니다.
+            비서현황에서 세무 전담 AI로 지정된 팀장입니다. 세무·절세·매입매출·인건비를 직접 챙기며, 세무 일정·절세
+            체크리스트·매입매출 요약을 모아 신고 전 점검과 보고를 맡습니다. 급여·원천세처럼 대표님 확인이 필요한 결정은
+            대표실로 올립니다.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={async () => {
                 const ok = await copyText(
-                  `[부이 · 세무 전담 AI 업무 요청]\n범위: ${scopeName}\n기간: ${monthLabel(month)}\n\n${summary}\n\n위 요약을 기준으로 신고 일정·준비 서류·절세 체크리스트를 점검하고, 대표님 확인이 필요한 항목을 정리해 주세요.`,
+                  `[제이 팀장 · 세무 전담 AI 업무 요청]\n범위: ${scopeName}\n기간: ${monthLabel(month)}\n\n${summary}\n\n위 요약을 기준으로 신고 일정·준비 서류·절세 체크리스트를 점검하고, 대표님 확인이 필요한 항목을 정리해 주세요.`,
                 );
-                onToast(ok ? "부이에게 보낼 세무 점검 요청을 복사했습니다" : "복사하지 못했습니다 · 브라우저 클립보드 권한을 확인해 주세요");
+                onToast(ok ? "제이 팀장에게 보낼 세무 점검 요청을 복사했습니다" : "복사하지 못했습니다 · 브라우저 클립보드 권한을 확인해 주세요");
               }}
               className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-ink px-3 text-[11px] font-bold text-white transition hover:bg-ink/90"
             >
