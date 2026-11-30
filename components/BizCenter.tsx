@@ -29,6 +29,8 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
 
   const [scope, setScope] = useState<Scope>({ mode: "all" });
   const [section, setSection] = useState<SectionId>("tax");
+  const navRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -96,7 +98,7 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
       <ScopeBar scope={scope} onChange={setScope} owners={owners} businesses={businesses} onManage={() => setManageOpen(true)} />
 
       {/* 섹션 전환 */}
-      <div className="sticky top-0 z-20 -mx-1 mt-2 bg-cream/85 px-1 py-1.5 backdrop-blur">
+      <div ref={navRef} className="sticky top-0 z-20 -mx-1 mt-2 bg-cream/85 px-1 py-1.5 shadow-[0_12px_18px_-18px_rgba(63,58,51,0.55)] backdrop-blur">
         <div className="grid grid-cols-2 gap-1.5 rounded-[22px] border border-white/80 bg-paper/95 p-1.5 shadow-office sm:grid-cols-4">
           {SECTIONS.map((s) => {
             const on = section === s.id;
@@ -105,7 +107,14 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
                 key={s.id}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setSection(s.id)}
+                onClick={() => {
+                  setSection(s.id);
+                  const el = contentRef.current;
+                  if (el) {
+                    const y = el.getBoundingClientRect().top + window.scrollY - 62;
+                    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+                  }
+                }}
                 className={`min-h-[52px] rounded-2xl px-2 py-1.5 text-left transition ${
                   on ? "bg-gradient-to-b from-rose-300 to-rose-500 text-white shadow-tab" : "hover:bg-rose-50/70"
                 }`}
@@ -131,7 +140,7 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
         {!hydrated ? <span className="text-[10px] text-rose-600">저장본 불러오는 중…</span> : null}
       </div>
 
-      <div className="mt-2">
+      <div ref={contentRef} className="mt-2">
         {section === "policy" ? (
           <PolicyCenter businesses={businesses} visibleIds={visibleIds} scopeName={scopeName} onToast={onToast} />
         ) : null}

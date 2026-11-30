@@ -41,8 +41,10 @@ body {
   color: #3f3a33;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  /* 모바일에서 입력창 포커스·가로 스크롤로 화면이 밀리지 않게 */
+  /* 모바일에서 입력창 포커스·가로 스크롤로 화면이 밀리지 않게.
+     clip 은 hidden 과 달리 스크롤 컨테이너를 만들지 않아 position: sticky 가 살아 있습니다. */
   overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 

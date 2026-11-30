@@ -28,7 +28,7 @@ export default function TabNav({
       aria-label="비서실 탭"
       className="mt-4 rounded-[26px] border border-white/80 bg-paper/95 p-1.5 shadow-office"
     >
-      <div className="grid grid-cols-3 gap-1 sm:grid-cols-7">
+      <div className="grid grid-cols-4 gap-1 sm:grid-cols-7">
         {TABS.map((t) => {
           const isActive = active === t.id;
           const badge = t.id === "meeting" ? urgentRooms : t.id === "work" ? openTasks : 0;
@@ -38,19 +38,19 @@ export default function TabNav({
               type="button"
               aria-pressed={isActive}
               onClick={() => onChange(t.id)}
-              className={`relative flex min-h-[50px] items-center justify-center gap-1 rounded-[20px] px-1.5 text-[12.5px] font-bold transition-all duration-200 sm:gap-1 sm:text-[12px] lg:text-[13.5px] ${
+              className={`relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-[10.5px] font-bold leading-tight transition-all duration-200 sm:min-h-[50px] sm:flex-row sm:gap-1 sm:rounded-[20px] sm:px-1.5 sm:text-[12px] lg:text-[13.5px] ${
                 isActive
                   ? "bg-gradient-to-b from-rose-300 to-rose-500 text-white shadow-tab"
                   : "text-ink/65 hover:bg-rose-50/70 hover:text-rose-700"
               }`}
             >
-              <span aria-hidden className={isActive ? "" : "opacity-70"}>
+              <span aria-hidden className={`text-[15px] leading-none sm:text-[13px] ${isActive ? "" : "opacity-70"}`}>
                 {t.icon}
               </span>
               <span>{t.label}</span>
               {badge > 0 ? (
                 <span
-                  className={`ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                  className={`absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-bold sm:static sm:ml-0.5 sm:text-[10px] ${
                     isActive ? "bg-white/30 text-white" : "bg-rose-100 text-rose-700"
                   }`}
                 >

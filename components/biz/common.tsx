@@ -99,7 +99,7 @@ export function ScopeBar({
         <button
           type="button"
           onClick={onManage}
-          className="ml-auto inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[11.5px] font-bold text-rose-700 transition hover:bg-rose-100"
+          className="mt-0.5 inline-flex min-h-[34px] w-full items-center justify-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[11.5px] font-bold text-rose-700 transition hover:bg-rose-100 sm:ml-auto sm:mt-0 sm:w-auto sm:shrink-0"
         >
           <span aria-hidden>＋</span> 사업체 추가 / 편집
         </button>
