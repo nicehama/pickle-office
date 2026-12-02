@@ -9,12 +9,14 @@ import PolicyCenter from "./biz/PolicyCenter";
 import TaxCenter from "./biz/TaxCenter";
 import BranchManager from "./biz/BranchManager";
 import PartnerPayroll from "./biz/PartnerPayroll";
+import CrmCenter from "./biz/CrmCenter";
 
-type SectionId = "policy" | "tax" | "branch" | "partner";
+type SectionId = "policy" | "tax" | "crm" | "branch" | "partner";
 
 const SECTIONS: { id: SectionId; label: string; icon: string; hint: string }[] = [
   { id: "policy", label: "법인 혜택·정책", icon: "🏛️", hint: "정책자금·세액감면·고용지원·인증" },
   { id: "tax", label: "세무·절세·매입매출", icon: "🧾", hint: "세무 일정·절세 점검·월간 집계" },
+  { id: "crm", label: "고객·수주 CRM", icon: "🤝", hint: "문의 → 견적 → 일정 → 완료" },
   { id: "branch", label: "지점 관리", icon: "🏢", hint: "지점 현황·실적·운영 메모" },
   { id: "partner", label: "기사님 & 인건비", icon: "👷", hint: "정산 유형·지급액·원천세 신고" },
 ];
@@ -70,7 +72,7 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
     <div>
       <SectionHead
         title="경영·세무"
-        desc="쾌적하마 법인·개인사업체·아카데미와 파트너 대표 사업체를 한곳에서 봅니다. 법인 혜택, 세무 일정·절세, 지점, 기사님 인건비까지 연결됩니다."
+        desc="쾌적하마 법인·개인사업체·아카데미와 파트너 대표 사업체를 한곳에서 봅니다. 법인 혜택, 세무 일정·절세, 고객·수주 CRM, 지점, 기사님 인건비까지 연결됩니다."
         right={
           <div className="flex flex-wrap gap-1.5">
             <GhostButton className="!min-h-[38px] !px-3 !text-[11.5px]" onClick={() => setManageOpen(true)}>
@@ -99,8 +101,8 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
 
       {/* 섹션 전환 */}
       <div ref={navRef} className="sticky top-0 z-20 -mx-1 mt-2 bg-cream/85 px-1 py-1.5 shadow-[0_12px_18px_-18px_rgba(63,58,51,0.55)] backdrop-blur">
-        <div className="grid grid-cols-2 gap-1.5 rounded-[22px] border border-white/80 bg-paper/95 p-1.5 shadow-office sm:grid-cols-4">
-          {SECTIONS.map((s) => {
+        <div className="grid grid-cols-2 gap-1.5 rounded-[22px] border border-white/80 bg-paper/95 p-1.5 shadow-office sm:grid-cols-5">
+          {SECTIONS.map((s, si) => {
             const on = section === s.id;
             return (
               <button
@@ -116,6 +118,8 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
                   }
                 }}
                 className={`min-h-[52px] rounded-2xl px-2 py-1.5 text-left transition ${
+                  si === SECTIONS.length - 1 ? "col-span-2 sm:col-span-1" : ""
+                } ${
                   on ? "bg-gradient-to-b from-rose-300 to-rose-500 text-white shadow-tab" : "hover:bg-rose-50/70"
                 }`}
               >
@@ -147,6 +151,9 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
         {section === "tax" ? (
           <TaxCenter businesses={businesses} owners={owners} visibleIds={visibleIds} scopeName={scopeName} onToast={onToast} />
         ) : null}
+        {section === "crm" ? (
+          <CrmCenter businesses={businesses} visibleIds={visibleIds} scopeName={scopeName} onToast={onToast} />
+        ) : null}
         {section === "branch" ? (
           <BranchManager businesses={businesses} visibleIds={visibleIds} scopeName={scopeName} onToast={onToast} />
         ) : null}
@@ -168,7 +175,7 @@ export default function BizCenter({ onToast }: { onToast: (m: string) => void })
           <div className="rounded-2xl border border-line bg-[#FCF8F1] p-2.5">
             <p className="text-[12px] font-bold text-ink">내보내기</p>
             <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
-              대표자·사업체·지점·기사님·지급·매입매출·체크리스트를 한 파일로 저장합니다. 파일에는 직접 입력한 민감 정보가
+              대표자·사업체·지점·기사님·지급·매입매출·체크리스트·B2B CRM(고객·견적 문의)을 한 파일로 저장합니다. 파일에는 직접 입력한 민감 정보가
               들어 있을 수 있으니 안전한 곳에 보관하세요.
             </p>
             <button

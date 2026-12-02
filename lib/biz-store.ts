@@ -23,6 +23,7 @@ import {
   SEED_TAX_CHECKS,
   TaxCheck,
 } from "./biz";
+import { CrmInquiry, CrmStage, SEED_CRM, nextStage } from "./crm";
 
 /**
  * 경영·세무·지점·파트너 데이터 저장소.
@@ -45,6 +46,8 @@ export interface BizState {
   policies: PolicyItem[];
   taxChecks: TaxCheck[];
   filings: Record<string, FilingRecord>;
+  /** B2B CRM — 고객·현장 작업건·견적 문의. localStorage 전용. */
+  crm: CrmInquiry[];
 
   setHydrated: (v: boolean) => void;
 
@@ -82,6 +85,13 @@ export interface BizState {
 
   setFiling: (key: string, done: boolean, memo?: string) => void;
 
+  addInquiry: (input: Omit<CrmInquiry, "id" | "stage" | "createdAt" | "updatedAt" | "history" | "sample"> & { ticket?: string }) => string;
+  updateInquiry: (id: string, patch: Partial<Omit<CrmInquiry, "id" | "history" | "createdAt">>) => void;
+  setInquiryStage: (id: string, stage: CrmStage) => void;
+  advanceInquiry: (id: string) => void;
+  deleteInquiry: (id: string) => void;
+  resetCrmToSamples: () => void;
+
   exportJSON: () => string;
   importJSON: (raw: string) => { ok: boolean; error?: string };
   resetToSamples: () => void;
@@ -110,6 +120,7 @@ export const useBiz = create<BizState>()(
       policies: SEED_POLICIES,
       taxChecks: SEED_TAX_CHECKS,
       filings: {},
+      crm: SEED_CRM,
 
       setHydrated: (v) => set({ hydrated: v }),
 
@@ -185,6 +196,7 @@ export const useBiz = create<BizState>()(
           partners: s.partners.filter((p) => p.businessId !== id),
           payroll: s.payroll.filter((p) => !partnerIds.includes(p.partnerId)),
           monthly: s.monthly.filter((m) => m.businessId !== id),
+          crm: s.crm.map((c) => (c.businessId === id ? { ...c, businessId: undefined } : c)),
         }));
       },
 
@@ -436,6 +448,80 @@ export const useBiz = create<BizState>()(
           },
         })),
 
+      /* ── B2B CRM ── */
+      addInquiry: (input) => {
+        const id = uid("crm");
+        const now = new Date().toISOString();
+        const item: CrmInquiry = {
+          ...input,
+          id,
+          org: clean(input.org, 60) || "이름 없는 고객",
+          contact: clean(input.contact, 30) || "담당자 미정",
+          phone: clean(input.phone, 20),
+          email: clean(input.email, 80) || undefined,
+          site: clean(input.site, 60) || undefined,
+          ticket: clean(input.ticket, 30) || undefined,
+          types: Array.isArray(input.types) ? input.types.slice(0, 5) : [],
+          units: Math.max(1, Math.round(Number(input.units) || 1)),
+          hopeDate: clean(input.hopeDate, 10) || undefined,
+          amount: input.amount !== undefined ? money(input.amount) : undefined,
+          message: clean(input.message, 1000) || undefined,
+          businessId: input.businessId || undefined,
+          stage: "inquiry",
+          createdAt: now,
+          updatedAt: now,
+          history: [{ at: now, from: null, to: "inquiry" }],
+        };
+        set((s) => ({ crm: [item, ...s.crm] }));
+        return id;
+      },
+      updateInquiry: (id, patch) =>
+        set((s) => ({
+          crm: s.crm.map((i) =>
+            i.id === id
+              ? {
+                  ...i,
+                  ...patch,
+                  org: patch.org !== undefined ? clean(patch.org, 60) || i.org : i.org,
+                  contact: patch.contact !== undefined ? clean(patch.contact, 30) || i.contact : i.contact,
+                  phone: patch.phone !== undefined ? clean(patch.phone, 20) : i.phone,
+                  email: patch.email !== undefined ? clean(patch.email, 80) || undefined : i.email,
+                  site: patch.site !== undefined ? clean(patch.site, 60) || undefined : i.site,
+                  ticket: patch.ticket !== undefined ? clean(patch.ticket, 30) || undefined : i.ticket,
+                  hopeDate: patch.hopeDate !== undefined ? clean(patch.hopeDate, 10) || undefined : i.hopeDate,
+                  amount: patch.amount !== undefined ? money(patch.amount) : i.amount,
+                  message: patch.message !== undefined ? clean(patch.message, 1000) || undefined : i.message,
+                  units: patch.units !== undefined ? Math.max(1, Math.round(Number(patch.units) || i.units)) : i.units,
+                  updatedAt: new Date().toISOString(),
+                }
+              : i,
+          ),
+        })),
+      setInquiryStage: (id, stage) =>
+        set((s) => {
+          const now = new Date().toISOString();
+          return {
+            crm: s.crm.map((i) =>
+              i.id === id && i.stage !== stage
+                ? {
+                    ...i,
+                    stage,
+                    updatedAt: now,
+                    completedAt: stage === "done" ? now : undefined,
+                    history: [...i.history, { at: now, from: i.stage, to: stage }],
+                  }
+                : i,
+            ),
+          };
+        }),
+      advanceInquiry: (id) => {
+        const item = get().crm.find((i) => i.id === id);
+        const next = item ? nextStage(item.stage) : null;
+        if (item && next) get().setInquiryStage(id, next);
+      },
+      deleteInquiry: (id) => set((s) => ({ crm: s.crm.filter((i) => i.id !== id) })),
+      resetCrmToSamples: () => set({ crm: SEED_CRM }),
+
       /* ── 백업 ── */
       exportJSON: () => {
         const s = get();
@@ -455,6 +541,7 @@ export const useBiz = create<BizState>()(
             policies: s.policies,
             taxChecks: s.taxChecks,
             filings: s.filings,
+            crm: s.crm,
           },
         };
         return JSON.stringify(payload, null, 2);
@@ -482,6 +569,7 @@ export const useBiz = create<BizState>()(
           policies: arr<PolicyItem>(data.policies),
           taxChecks: arr<TaxCheck>(data.taxChecks),
           filings: data.filings && typeof data.filings === "object" ? (data.filings as Record<string, FilingRecord>) : {},
+          crm: Array.isArray(data.crm) ? (data.crm as CrmInquiry[]) : get().crm,
         });
         return { ok: true };
       },
@@ -497,6 +585,7 @@ export const useBiz = create<BizState>()(
           policies: SEED_POLICIES,
           taxChecks: SEED_TAX_CHECKS,
           filings: {},
+          crm: SEED_CRM,
         }),
     }),
     {
@@ -514,6 +603,7 @@ export const useBiz = create<BizState>()(
         policies: s.policies,
         taxChecks: s.taxChecks,
         filings: s.filings,
+        crm: s.crm,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHydrated(true);
