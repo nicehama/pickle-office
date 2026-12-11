@@ -89,6 +89,24 @@ export const STAFF: Staff[] = [
     kind: "ai",
   },
   {
+    id: "hamamuse",
+    name: "쾌적뮤즈",
+    emoji: "🫧",
+    color: "#6E9E7C",
+    title: "UX 검수",
+    dept: "쾌적하마 사업부",
+    duty: "기사님/PC관제 UX 검수",
+    room: "쾌적하마 사업부",
+    presence: "online",
+    lastSeen: "5분 전",
+    todayDone: 0,
+    quotaUsed: 0,
+    quotaTotal: 120,
+    avgResp: "—",
+    note: "현장 기사님이 쓰는 모바일 화면과 PC 관제 화면을 직접 눌러 보며, 급한 현장에서도 헷갈리지 않는지 검수합니다.",
+    kind: "ai",
+  },
+  {
     id: "cjy",
     name: "최정예",
     emoji: "🎓",
@@ -108,13 +126,31 @@ export const STAFF: Staff[] = [
     kind: "ai",
   },
   {
+    id: "cjymuse",
+    name: "최정예뮤즈",
+    emoji: "✏️",
+    color: "#B98A6B",
+    title: "톤 검수",
+    dept: "최정예아카데미 교육부",
+    duty: "그림 가이드/톤 검수",
+    room: "교육부",
+    presence: "online",
+    lastSeen: "11분 전",
+    todayDone: 0,
+    quotaUsed: 0,
+    quotaTotal: 120,
+    avgResp: "—",
+    note: "교재·안내문의 그림 사용법(그림 가이드)과 문구 톤이 교육부 기준에 맞는지 검수합니다.",
+    kind: "ai",
+  },
+  {
     id: "bui",
     name: "부이",
     emoji: "🐳",
     color: "#5F86A0",
     title: "개발실장",
     dept: "개발실",
-    duty: "아키텍처 · API · 화면 구현",
+    duty: "DB·API·AI 파싱·자동화 설계",
     room: "개발실",
     presence: "idle",
     lastSeen: "24분 전",
@@ -122,7 +158,7 @@ export const STAFF: Staff[] = [
     quotaUsed: 71,
     quotaTotal: 120,
     avgResp: "26초",
-    note: "개발실의 API·데이터 구조와 화면 구현을 맡습니다. 개발·연동 점검은 이 방에서 정리합니다.",
+    note: "DB·API 구조와 AI 파싱, 자동화 설계를 맡습니다. 개발·연동 점검은 이 방에서 정리합니다.",
     kind: "ai",
   },
   {
@@ -132,7 +168,7 @@ export const STAFF: Staff[] = [
     color: "#B2717D",
     title: "디자인·UX",
     dept: "개발실",
-    duty: "UI/UX · 반응형 · QA",
+    duty: "문자·캘린더·지도·PDF/엑셀·정책 리서치",
     room: "개발실",
     presence: "idle",
     lastSeen: "41분 전",
@@ -140,7 +176,7 @@ export const STAFF: Staff[] = [
     quotaUsed: 29,
     quotaTotal: 120,
     avgResp: "34초",
-    note: "모바일·PC 화면을 직접 눌러 보고 결함을 제보합니다.",
+    note: "문자·캘린더·지도 연동과 PDF/엑셀 정리, 정책·자료 리서치를 맡습니다. 화면 QA도 함께 봅니다.",
     kind: "ai",
   },
   {
@@ -150,7 +186,7 @@ export const STAFF: Staff[] = [
     color: "#9B8AA6",
     title: "크리에이티브 실장",
     dept: "콘텐츠·기획실",
-    duty: "콘텐츠 · 디자인 · 기획",
+    duty: "UI/UX·고령자 친화 동선·아이콘/시각 디자인",
     room: "콘텐츠·기획실",
     presence: "online",
     lastSeen: "방금 전",
@@ -158,12 +194,12 @@ export const STAFF: Staff[] = [
     quotaUsed: 12,
     quotaTotal: 120,
     avgResp: "23초",
-    note: "브랜드 문구·디자인 시안·기획 정리를 맡고, 회의실 아이디어를 한 장으로 정리합니다.",
+    note: "UI/UX와 고령자 친화 동선, 아이콘·시각 디자인을 맡고, 회의실 아이디어를 한 장으로 정리합니다.",
     kind: "ai",
   },
 ];
 
-/** 기본 7명(팀장 → 부팀장 → 부서) — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
+/** 기본 9명(팀장 → 부팀장 → 부서) — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
 export const BASE_STAFF: Staff[] = STAFF;
 
 export const STAFF_BY_ID = Object.fromEntries(STAFF.map((s) => [s.id, s])) as Record<string, Staff>;
@@ -245,7 +281,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "🏛",
     desc: "비서·직원이 모두 모이는 본부 회의실",
-    members: ["jay", "seojay", "nicehama", "cjy", "bui", "keyring", "muse"],
+    members: ["jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse"],
     urgent: 1,
   },
   {
@@ -262,7 +298,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "☕",
     desc: "잡담과 아이디어, 잠깐의 휴식",
-    members: ["jay", "seojay", "nicehama", "cjy", "bui", "keyring", "muse"],
+    members: ["jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse"],
   },
   {
     id: "studio",
@@ -295,7 +331,7 @@ export const ROOMS: Room[] = [
     emoji: "🦛",
     logo: BRAND_LOGOS.nicehama,
     desc: "현장·고객 응대·일정 조율",
-    members: ["jay", "nicehama"],
+    members: ["jay", "nicehama", "hamamuse"],
     urgent: 2,
   },
   {
@@ -305,7 +341,7 @@ export const ROOMS: Room[] = [
     emoji: "🧾",
     logo: BRAND_LOGOS.nicehama,
     desc: "견적서·자재표·현장 사진",
-    members: ["nicehama", "jay"],
+    members: ["nicehama", "hamamuse", "jay"],
   },
   {
     id: "cjy",
@@ -314,7 +350,7 @@ export const ROOMS: Room[] = [
     emoji: "🎓",
     logo: BRAND_LOGOS.cjy,
     desc: "교육과정·교재·수강생 관리",
-    members: ["jay", "cjy"],
+    members: ["jay", "cjy", "cjymuse"],
   },
   {
     id: "class",
@@ -323,7 +359,7 @@ export const ROOMS: Room[] = [
     emoji: "📚",
     logo: BRAND_LOGOS.cjy,
     desc: "수업 준비·자료 배포·만족도",
-    members: ["cjy", "jay"],
+    members: ["cjy", "cjymuse", "jay"],
   },
   {
     id: "creative",
@@ -875,7 +911,7 @@ export const SPACES: Space[] = [
     x: 24,
     y: 62,
     accent: "#C98B97",
-    desc: "여섯 명이 둥글게 모여 앉는 본부 회의실입니다. 부서 간 일정과 검수 결과를 여기서 맞춥니다.",
+    desc: "아홉 명이 둥글게 모여 앉는 본부 회의실입니다. 부서 간 일정과 검수 결과를 여기서 맞춥니다.",
     occupants: [
       { label: "쾌적하마 · 발표", staffId: "nicehama" },
       { label: "뮤즈 · 시안 공유", staffId: "muse" },
@@ -896,8 +932,10 @@ export const SPACES: Space[] = [
     desc: "쾌적하마 사업부 · 최정예아카데미 교육부 · 개발실 · 콘텐츠·기획실이 나란히 앉은 부서 좌석입니다. 각 방에서 자기 일만 봅니다.",
     occupants: [
       { label: "부이 · 개발실장", staffId: "bui" },
-      { label: "키링 · UX", staffId: "keyring" },
+      { label: "키링 · 리서치·QA", staffId: "keyring" },
       { label: "최정예 · 교육부장", staffId: "cjy" },
+      { label: "최정예뮤즈 · 톤 검수", staffId: "cjymuse" },
+      { label: "쾌적뮤즈 · UX 검수", staffId: "hamamuse" },
       { label: "뮤즈 · 크리에이티브 실장", staffId: "muse" },
     ],
     actions: [

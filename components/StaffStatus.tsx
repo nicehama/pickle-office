@@ -37,6 +37,7 @@ export default function StaffStatus({
       });
     return Array.from(map.entries()).map(([dept, members]) => ({
       dept,
+      members,
       lead: members[0],
       count: members.length,
     }));
@@ -135,11 +136,11 @@ export default function StaffStatus({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[11.5px] font-bold text-ink">{d.dept}</span>
                   <span className="block truncate text-[10px] text-muted">
-                    {d.lead.title} · {d.count}명
+                    {d.members.map((m) => m.name).join("  ")}
                   </span>
                 </span>
-                {d.count > 1 ? (
-                  <span className="text-[9.5px] font-bold text-muted/70">+{d.count - 1}</span>
+                {d.count > 2 ? (
+                  <span className="text-[9.5px] font-bold text-muted/70">+{d.count - 2}</span>
                 ) : null}
               </button>
             ))}
@@ -194,6 +195,9 @@ export default function StaffStatus({
                     <Chip tone={s.kind === "ai" ? "sage" : "sky"}>{s.kind === "ai" ? "AI" : "직원"}</Chip>
                   </p>
                   <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted">{s.note}</p>
+                  <p className="mt-1 truncate text-[11px] font-semibold text-ink/75" title={s.duty}>
+                    <span className="text-muted">전문 분야</span> · {s.duty}
+                  </p>
                 </div>
               </div>
 

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "수호 비서실",
     short_name: "수호 비서실",
-    description: "이수호 대표님 전용 · AI 비서 6명이 함께하는 클레이 3D 사내 협업 공간",
+    description: "이수호 대표님 전용 · AI 비서 9명이 함께하는 클레이 3D 사내 협업 공간",
     start_url: "/",
     scope: "/",
     lang: "ko",

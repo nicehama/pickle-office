@@ -92,7 +92,7 @@ const nextStep: Record<TaskStatus, TaskStatus> = {
  * 저장본(localStorage) 비서 목록을 새 기본 정의와 맞춥니다.
  * · 기본 멤버의 직책·부서·담당·안내 문구·세무 전담·부팀장 표시는 코드 정의를 따르고,
  *   사용량·상태처럼 브라우저에만 있는 값은 그대로 남깁니다.
- * · 기본 멤버가 늘어나도(예: 부팀장 서제이) 저장본에 없으면 정의 순서(팀장 → 부팀장 → 부서) 자리에 끼워 넣습니다.
+ * · 기본 멤버가 늘어나도(예: 부팀장 서제이, 쾌적뮤즈·최정예뮤즈) 저장본에 없으면 정의 순서(팀장 → 부팀장 → 부서) 자리에 끼워 넣습니다.
  * · 대표님이 직접 추가한 멤버(custom)는 뒤에 그대로 둡니다.
  */
 export function reconcileStaff(saved: any[] | undefined): Staff[] {
@@ -162,9 +162,17 @@ export const useOffice = create<OfficeState>()(
       reconcileBaseStaff: () => {
         const current = get().staff;
         const next = reconcileStaff(current);
-        const same =
-          current.length === next.length && current.every((s, i) => s.id === next[i].id);
-        if (!same) set({ staff: next });
+        // 멤버 구성뿐 아니라 직책·부서·담당(전문 분야)·안내 문구가 바뀌어도 저장본을 새 정의로 맞춥니다.
+        const signature = (list: Staff[]) =>
+          list
+            .map(
+              (s) =>
+                `${s.id}|${s.title}|${s.dept}|${s.duty}|${s.note}|${s.emoji}|${s.logo ?? ""}|${
+                  s.taxLead ? 1 : 0
+                }|${s.deputy ? 1 : 0}`,
+            )
+            .join("~");
+        if (signature(current) !== signature(next)) set({ staff: next });
       },
       addStaff: (input) => {
         const proposed = (input.id ?? "").trim();
@@ -389,7 +397,7 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
-      version: 6,
+      version: 7,
       skipHydration: true,
       migrate: (persisted: any) => {
         // v1(비서 5명)에는 staff가 없고, v2 이전 저장본에는 공식 로고·서버 동기화 표시가 없습니다.
@@ -398,6 +406,8 @@ export const useOffice = create<OfficeState>()(
         // v5: 세무 전담 AI 지정을 부이 → 제이(팀장)로 이동(부이 배지 해제).
         // v6: 부팀장 서제이를 기본 멤버로 추가 — 저장본에 없는 기본 멤버는
         //     팀장 바로 아래 자리로 합칩니다(reconcileStaff).
+        // v7: 쾌적뮤즈·최정예뮤즈를 기본 멤버로 추가하고, 부이·키링·뮤즈의
+        //     전문 분야(담당) 문구를 새 정의로 바꿉니다.
         const staff = reconcileStaff(persisted?.staff);
         const tasks = (persisted?.tasks?.length ? persisted.tasks : SEED_TASKS).map((t: any) => ({
           ...t,
