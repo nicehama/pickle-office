@@ -22,6 +22,8 @@ export interface Staff {
   kind: StaffKind;
   /** 세무·경리 전담 AI — 비서현황·경영·세무 탭에 배지로 표시됩니다. */
   taxLead?: boolean;
+  /** 팀장 바로 아래 부팀장 — 조직도에서 팀장 다음 줄에 따로 그립니다. */
+  deputy?: boolean;
   /** 실제 브랜드 로고 이미지(public 기준 경로). 있으면 이모지 대신 로고를 그립니다. */
   logo?: string;
   /** 대표님이 직접 추가한 멤버 */
@@ -47,6 +49,25 @@ export const STAFF: Staff[] = [
     note: "대표님 지시를 부서에 나누고 결과를 취합하며, 세무·절세·매입매출·인건비를 직접 챙깁니다.",
     kind: "ai",
     taxLead: true,
+  },
+  {
+    id: "seojay",
+    name: "서제이",
+    emoji: "📋",
+    color: "#7FA7A0",
+    title: "부팀장",
+    dept: "지휘실",
+    duty: "사무총괄 · 예약하마 PC 관제",
+    room: "지휘실",
+    presence: "online",
+    lastSeen: "방금 전",
+    todayDone: 0,
+    quotaUsed: 0,
+    quotaTotal: 120,
+    avgResp: "—",
+    note: "사무·예약 업무를 총괄하고 예약하마 PC 관제 화면(기사님 배정·일정·정산)을 함께 봅니다. 팀장 지시를 사무·예약 쪽으로 나눠 실행합니다.",
+    kind: "ai",
+    deputy: true,
   },
   {
     id: "nicehama",
@@ -142,7 +163,7 @@ export const STAFF: Staff[] = [
   },
 ];
 
-/** 기본 6명 — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
+/** 기본 7명(팀장 → 부팀장 → 부서) — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
 export const BASE_STAFF: Staff[] = STAFF;
 
 export const STAFF_BY_ID = Object.fromEntries(STAFF.map((s) => [s.id, s])) as Record<string, Staff>;
@@ -224,7 +245,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "🏛",
     desc: "비서·직원이 모두 모이는 본부 회의실",
-    members: ["jay", "nicehama", "cjy", "bui", "keyring", "muse"],
+    members: ["jay", "seojay", "nicehama", "cjy", "bui", "keyring", "muse"],
     urgent: 1,
   },
   {
@@ -241,7 +262,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "☕",
     desc: "잡담과 아이디어, 잠깐의 휴식",
-    members: ["jay", "nicehama", "cjy", "bui", "keyring", "muse"],
+    members: ["jay", "seojay", "nicehama", "cjy", "bui", "keyring", "muse"],
   },
   {
     id: "studio",
@@ -836,8 +857,11 @@ export const SPACES: Space[] = [
     x: 51,
     y: 19,
     accent: "#5F86A0",
-    desc: "제이 팀장이 다섯 개 화면을 보며 오늘의 일을 나누는 곳입니다. 지시는 여기서 시작됩니다.",
-    occupants: [{ label: "제이 팀장", staffId: "jay" }],
+    desc: "제이 팀장과 서제이 부팀장이 오늘의 일을 나누는 곳입니다. 지시는 여기서 시작됩니다.",
+    occupants: [
+      { label: "제이 팀장", staffId: "jay" },
+      { label: "서제이 · 부팀장", staffId: "seojay" },
+    ],
     actions: [
       { label: "지휘실에서 지시하기", tab: "meeting", room: "all", dispatch: true },
       { label: "작업실 열기", tab: "work" },

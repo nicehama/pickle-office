@@ -21,14 +21,16 @@ export default function StaffStatus({
   const [addOpen, setAddOpen] = useState(false);
 
   const leader = staff.find((s) => s.id === "jay") ?? staff[0];
+  // 팀장 바로 아래 부팀장(서제이)을 따로 그립니다.
+  const deputy = staff.find((s) => s.deputy && s.id !== leader?.id) ?? null;
   const aiCount = staff.filter((s) => s.kind === "ai").length;
   const humanCount = staff.length - aiCount;
 
-  // 팀장을 뺀 나머지를 부서별로 묶어 조직도에 한 칸씩 그립니다.
+  // 팀장·부팀장을 뺀 나머지를 부서별로 묶어 조직도에 한 칸씩 그립니다.
   const deptGroups = useMemo(() => {
     const map = new Map<string, Staff[]>();
     staff
-      .filter((s) => s.id !== leader?.id)
+      .filter((s) => s.id !== leader?.id && s.id !== deputy?.id)
       .forEach((s) => {
         const key = s.dept || "지휘실";
         map.set(key, [...(map.get(key) ?? []), s]);
@@ -38,13 +40,13 @@ export default function StaffStatus({
       lead: members[0],
       count: members.length,
     }));
-  }, [staff, leader?.id]);
+  }, [staff, leader?.id, deputy?.id]);
 
   return (
     <div>
       <SectionHead
         title="비서현황"
-        desc={`대표님 아래 팀장, 그 아래 ${deptGroups.length}개 부서. 직책과 상태, 마지막으로 읽은 시각까지 한 화면에 정리했습니다.`}
+        desc={`대표님 아래 팀장${deputy ? "·부팀장" : ""}, 그 아래 ${deptGroups.length}개 부서. 직책과 상태, 마지막으로 읽은 시각까지 한 화면에 정리했습니다.`}
         right={
           <PrimaryButton onClick={() => setAddOpen(true)} className="whitespace-nowrap !px-3.5 !text-[12.5px]">
             <span aria-hidden>＋</span> 비서 / 직원 추가
@@ -57,7 +59,7 @@ export default function StaffStatus({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Chip tone="rose">조직도</Chip>
           <span className="text-[11px] text-muted">
-            수호 대표님 → {leader?.name ?? "팀장"} 팀장 → 부서
+            수호 대표님 → {leader?.name ?? "팀장"} 팀장{deputy ? ` → ${deputy.name} ${deputy.title}` : ""} → 부서
           </span>
           <span className="ml-auto text-[10.5px] text-muted">
             AI {aiCount}명{humanCount ? ` · 직원 ${humanCount}명` : ""}
@@ -97,6 +99,26 @@ export default function StaffStatus({
               </span>
               <PresenceBadge presence={leader.presence} />
             </button>
+          ) : null}
+
+          {deputy ? (
+            <>
+              <span className="my-1 h-4 w-px bg-line" aria-hidden />
+              <button
+                type="button"
+                onClick={() => onGoRoom("all")}
+                className="flex min-h-[52px] w-full max-w-[296px] items-center gap-2.5 rounded-2xl border border-sage-300/70 bg-sage-100/60 px-3 py-2 text-left transition hover:border-sage-500"
+              >
+                <Avatar id={deputy.id} size={30} ring />
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-bold text-ink">
+                    {deputy.name} · {deputy.title}
+                  </span>
+                  <span className="block truncate text-[10.5px] text-muted">{deputy.duty}</span>
+                </span>
+                <PresenceBadge presence={deputy.presence} />
+              </button>
+            </>
           ) : null}
 
           <span className="my-1 h-4 w-px bg-line" aria-hidden />

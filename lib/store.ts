@@ -56,6 +56,8 @@ interface OfficeState {
   taskSyncMode: SyncMode;
   pendingTaskDeletes: string[];
   setHydrated: (v: boolean) => void;
+  /** 저장본에 없는 기본 멤버를 코드 정의 순서로 합칩니다(부팀장 추가 등). */
+  reconcileBaseStaff: () => void;
   addStaff: (input: AddStaffInput) => string;
   sendMessage: (input: AddMessageInput) => string;
   setServerId: (room: string, id: string, serverId: string) => void;
@@ -85,6 +87,38 @@ const nextStep: Record<TaskStatus, TaskStatus> = {
   review: "done",
   done: "backlog",
 };
+
+/**
+ * 저장본(localStorage) 비서 목록을 새 기본 정의와 맞춥니다.
+ * · 기본 멤버의 직책·부서·담당·안내 문구·세무 전담·부팀장 표시는 코드 정의를 따르고,
+ *   사용량·상태처럼 브라우저에만 있는 값은 그대로 남깁니다.
+ * · 기본 멤버가 늘어나도(예: 부팀장 서제이) 저장본에 없으면 정의 순서(팀장 → 부팀장 → 부서) 자리에 끼워 넣습니다.
+ * · 대표님이 직접 추가한 멤버(custom)는 뒤에 그대로 둡니다.
+ */
+export function reconcileStaff(saved: any[] | undefined): Staff[] {
+  const baseById = new Map(BASE_STAFF.map((s) => [s.id, s]));
+  const list: Staff[] = (saved?.length ? saved : BASE_STAFF).map((s: any) => {
+    const base = baseById.get(s.id);
+    if (!base) return s as Staff;
+    return {
+      ...s,
+      logo: base.logo ?? s.logo,
+      emoji: base.emoji ?? s.emoji,
+      title: base.title,
+      dept: base.dept,
+      duty: base.duty,
+      room: base.room,
+      note: base.note,
+      taxLead: base.taxLead,
+      deputy: base.deputy,
+    };
+  });
+  const byId = new Map(list.map((s) => [s.id, s]));
+  // 저장본에 없는 기본 멤버는 코드 정의를 그대로 씁니다.
+  const ordered = BASE_STAFF.map((b) => byId.get(b.id) ?? b);
+  const extras = list.filter((s) => !baseById.has(s.id));
+  return [...ordered, ...extras];
+}
 
 /** 업무 카드를 서버(작업실 DB)에 저장합니다. 실패해도 브라우저 저장은 그대로 유지됩니다. */
 async function pushTask(task: Task, notify: boolean): Promise<boolean> {
@@ -125,6 +159,13 @@ export const useOffice = create<OfficeState>()(
       taskSyncMode: "unknown",
       pendingTaskDeletes: [],
       setHydrated: (v) => set({ hydrated: v }),
+      reconcileBaseStaff: () => {
+        const current = get().staff;
+        const next = reconcileStaff(current);
+        const same =
+          current.length === next.length && current.every((s, i) => s.id === next[i].id);
+        if (!same) set({ staff: next });
+      },
       addStaff: (input) => {
         const proposed = (input.id ?? "").trim();
         const usable =
@@ -348,29 +389,16 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
-      version: 5,
+      version: 6,
       skipHydration: true,
       migrate: (persisted: any) => {
         // v1(비서 5명)에는 staff가 없고, v2 이전 저장본에는 공식 로고·서버 동기화 표시가 없습니다.
         // v4: 기본 비서의 직책·담당·안내 문구·세무 전담 표시는 새 정의를 따르고,
         //     사용량·상태 같은 저장값만 남깁니다.
         // v5: 세무 전담 AI 지정을 부이 → 제이(팀장)로 이동(부이 배지 해제).
-        const baseById = new Map(BASE_STAFF.map((s) => [s.id, s]));
-        const staff = (persisted?.staff?.length ? persisted.staff : BASE_STAFF).map((s: any) => {
-          const base = baseById.get(s.id);
-          if (!base) return s;
-          return {
-            ...s,
-            logo: base.logo ?? s.logo,
-            emoji: base.emoji ?? s.emoji,
-            title: base.title,
-            dept: base.dept,
-            duty: base.duty,
-            room: base.room,
-            note: base.note,
-            taxLead: base.taxLead,
-          };
-        });
+        // v6: 부팀장 서제이를 기본 멤버로 추가 — 저장본에 없는 기본 멤버는
+        //     팀장 바로 아래 자리로 합칩니다(reconcileStaff).
+        const staff = reconcileStaff(persisted?.staff);
         const tasks = (persisted?.tasks?.length ? persisted.tasks : SEED_TASKS).map((t: any) => ({
           ...t,
           pendingSync: true,
@@ -388,6 +416,8 @@ export const useOffice = create<OfficeState>()(
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHydrated(true);
+        // 저장 버전이 이미 최신이어도 새 기본 멤버가 빠져 있으면 한 번 더 합칩니다.
+        state?.reconcileBaseStaff();
       },
     },
   ),
