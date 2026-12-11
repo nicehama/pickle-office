@@ -23,8 +23,22 @@ BASE = os.environ.get("BASE", "http://localhost:3311").rstrip("/")
 # playwright 의 request API 가 localhost 를 풀지 못하는 환경이 있어 IP 로 바꿔 부릅니다.
 API_BASE = BASE.replace("//localhost", "//127.0.0.1")
 OUT = os.environ.get("OUT", os.path.join(os.getcwd(), "verify-muses"))
+# READONLY=1: 라이브 확인용 — 쓰기(POST·PATCH·DELETE)를 브라우저에서 모두 막고,
+# 저장본 마이그레이션 시험(가짜 업무 카드)은 건너뜁니다. 라이브 DB에 아무것도 남기지 않습니다.
+READONLY = os.environ.get("READONLY") == "1"
+LOCAL = "127.0.0.1" in API_BASE or "localhost" in API_BASE
 os.makedirs(OUT, exist_ok=True)
-report = {"checks": [], "shots": []}
+report = {"checks": [], "shots": [], "notes": []}
+
+
+def block_writes(context):
+    def handler(route):
+        if route.request.method in ("POST", "PATCH", "PUT", "DELETE"):
+            route.abort()
+        else:
+            route.continue_()
+
+    context.route("**/api/**", handler)
 
 EXPECTED_ORDER = [
     "jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse",
@@ -103,6 +117,8 @@ def main():
 
         # ---------- 1) 새 브라우저 ----------
         ctx = browser.new_context(viewport={"width": 1280, "height": 1000}, locale="ko-KR")
+        if READONLY:
+            block_writes(ctx)
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -207,18 +223,30 @@ def main():
         check("AI한도 · 두 뮤즈", "쾌적뮤즈" in abody and "최정예뮤즈" in abody, "")
         shot(page, "08_ai_limits")
 
-        # 서버(로컬 데모 저장소)가 새 멤버 id 를 아는지
-        for sid in ("hamamuse", "cjymuse"):
-            ping = page.request.post(API_BASE + "/api/ping", data={"staff": sid})
-            pj = ping.json()
-            check("API /api/ping · " + sid,
-                  bool(pj.get("ok")) and pj.get("staff") == sid,
-                  {k: pj.get(k) for k in ("ok", "mode", "id", "staff")})
-        unknown = page.request.post(API_BASE + "/api/ping", data={"staff": "no-such-staff"})
-        check("API /api/ping · 모르는 id 거부", unknown.status == 400, unknown.status)
+        # 서버(로컬 데모 저장소)가 새 멤버 id 를 아는지 — 라이브에서는 글이 남으므로 호출하지 않습니다.
+        if LOCAL and not READONLY:
+            for sid in ("hamamuse", "cjymuse"):
+                ping = page.request.post(API_BASE + "/api/ping", data={"staff": sid})
+                pj = ping.json()
+                check("API /api/ping · " + sid,
+                      bool(pj.get("ok")) and pj.get("staff") == sid,
+                      {k: pj.get(k) for k in ("ok", "mode", "id", "staff")})
+            unknown = page.request.post(API_BASE + "/api/ping", data={"staff": "no-such-staff"})
+            check("API /api/ping · 모르는 id 거부", unknown.status == 400, unknown.status)
+        else:
+            report["notes"].append("READONLY: /api/ping 호출 생략(라이브 DB에 글을 남기지 않음)")
 
         check("콘솔 오류 없음", len(errors) == 0, errors[:3])
         ctx.close()
+
+        if READONLY:
+            report["notes"].append("READONLY: v6 저장본 마이그레이션 시험 생략(로컬 검증에서 38항목 통과)")
+            browser.close()
+            with open(os.path.join(OUT, "report.json"), "w") as f:
+                json.dump(report, f, ensure_ascii=False, indent=2)
+            failed = [c for c in report["checks"] if not c["ok"]]
+            print("\n%d checks · %d failed (READONLY)" % (len(report["checks"]), len(failed)))
+            sys.exit(1 if failed else 0)
 
         # ---------- 2) v6 저장본 마이그레이션 ----------
         ctx2 = browser.new_context(viewport={"width": 430, "height": 950}, locale="ko-KR")
