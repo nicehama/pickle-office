@@ -166,7 +166,7 @@ export const STAFF: Staff[] = [
     name: "키링",
     emoji: "🐰",
     color: "#B2717D",
-    title: "디자인·UX",
+    title: "리서치·자동화",
     dept: "개발실",
     duty: "문자·캘린더·지도·PDF/엑셀·정책 리서치",
     room: "개발실",
@@ -932,7 +932,7 @@ export const SPACES: Space[] = [
     desc: "쾌적하마 사업부 · 최정예아카데미 교육부 · 개발실 · 콘텐츠·기획실이 나란히 앉은 부서 좌석입니다. 각 방에서 자기 일만 봅니다.",
     occupants: [
       { label: "부이 · 개발실장", staffId: "bui" },
-      { label: "키링 · 리서치·QA", staffId: "keyring" },
+      { label: "키링 · 리서치·자동화", staffId: "keyring" },
       { label: "최정예 · 교육부장", staffId: "cjy" },
       { label: "최정예뮤즈 · 톤 검수", staffId: "cjymuse" },
       { label: "쾌적뮤즈 · UX 검수", staffId: "hamamuse" },

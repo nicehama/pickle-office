@@ -397,7 +397,7 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
-      version: 7,
+      version: 8,
       skipHydration: true,
       migrate: (persisted: any) => {
         // v1(비서 5명)에는 staff가 없고, v2 이전 저장본에는 공식 로고·서버 동기화 표시가 없습니다.
@@ -408,6 +408,8 @@ export const useOffice = create<OfficeState>()(
         //     팀장 바로 아래 자리로 합칩니다(reconcileStaff).
         // v7: 쾌적뮤즈·최정예뮤즈를 기본 멤버로 추가하고, 부이·키링·뮤즈의
         //     전문 분야(담당) 문구를 새 정의로 바꿉니다.
+        // v8: 키링의 직책을 디자인·UX → 리서치·자동화로 바꿉니다(부서·방·전문 분야는 유지).
+        //     기본 멤버의 직책은 코드 정의를 따르므로 저장본도 새 직책으로 갱신됩니다.
         const staff = reconcileStaff(persisted?.staff);
         const tasks = (persisted?.tasks?.length ? persisted.tasks : SEED_TASKS).map((t: any) => ({
           ...t,

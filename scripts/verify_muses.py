@@ -8,10 +8,11 @@
 
 확인 항목
 1) 새 브라우저(localStorage 없음): 조직도·비서현황 카드에 쾌적뮤즈·최정예뮤즈, 전문 분야 문구, 인원수 9명
-2) 저장본 기본 9명 순서·version 7
+2) 저장본 기본 9명 순서·version 8·기본 멤버 직책(키링 리서치·자동화)
 3) 회의실 참여자·멘션, 작업실 담당자 드롭다운, 지휘실 지시 대상
 4) API /api/ping 이 새 멤버 id 를 아는지
-5) v6 저장본(서제이까지 있음, 뮤즈 2명 없음, 옛 전문 분야 문구): 새로고침 후 자동 삽입·문구 갱신·저장값 유지
+5) v6 저장본(서제이까지 있음, 뮤즈 2명 없음, 옛 전문 분야 문구·옛 키링 직책): 새로고침 후 자동 삽입·문구 갱신·저장값 유지
+6) v7 저장본(키링 직책 디자인·UX): 새로고침 후 직책만 리서치·자동화로, 부서·방·전문 분야·사용량은 유지
 """
 import json
 import os
@@ -49,6 +50,18 @@ DUTY = {
     "bui": "DB·API·AI 파싱·자동화 설계",
     "keyring": "문자·캘린더·지도·PDF/엑셀·정책 리서치",
     "muse": "UI/UX·고령자 친화 동선·아이콘/시각 디자인",
+}
+# 기본 멤버 직책(코드 정의) — 저장본이 옛 직책이어도 이 값으로 맞춰져야 합니다.
+TITLE = {
+    "jay": "팀장",
+    "seojay": "부팀장",
+    "nicehama": "사업부장",
+    "hamamuse": "UX 검수",
+    "cjy": "교육부장",
+    "cjymuse": "톤 검수",
+    "bui": "개발실장",
+    "keyring": "리서치·자동화",
+    "muse": "크리에이티브 실장",
 }
 
 
@@ -158,6 +171,8 @@ def main():
             check("카드 전문 분야 · " + sid, ("전문 분야 · " + duty) in body, duty)
         check("카드 · 쾌적뮤즈 직책", "UX 검수 · 쾌적하마 사업부" in body, "")
         check("카드 · 최정예뮤즈 직책", "톤 검수 · 최정예아카데미 교육부" in body, "")
+        check("카드 · 키링 직책 리서치·자동화", "리서치·자동화 · 개발실" in body, "")
+        check("카드에 옛 키링 직책 없음", "디자인·UX" not in body, "디자인·UX" in body)
         page.evaluate("() => window.scrollTo(0, document.body.scrollHeight*0.30)")
         page.wait_for_timeout(400)
         shot(page, "02_staff_new_cards")
@@ -168,10 +183,13 @@ def main():
         st = staff_from_storage(page)
         ids = [s["id"] for s in st["staff"]]
         check("새 브라우저 저장본 · 기본 9명 순서", ids == EXPECTED_ORDER, ids)
-        check("저장본 version = 7", st["version"] == 7, st["version"])
+        check("저장본 version = 8", st["version"] == 8, st["version"])
         duties = {s["id"]: s.get("duty") for s in st["staff"]}
         check("저장본 · 새 멤버 담당 문구", all(duties.get(k) == v for k, v in DUTY.items()),
               {k: duties.get(k) for k in DUTY})
+        titles = {s["id"]: s.get("title") for s in st["staff"]}
+        check("저장본 · 기본 멤버 직책", all(titles.get(k) == v for k, v in TITLE.items()),
+              {k: titles.get(k) for k in TITLE})
 
         # 회의실 멤버·멘션
         page.get_by_role("button", name="회의실").first.click()
@@ -278,10 +296,13 @@ def main():
         check("v6 저장본 → 두 뮤즈 자동 합쳐짐", "hamamuse" in ids2 and "cjymuse" in ids2, ids2)
         check("v6 저장본 → 기본 9명 + custom 멤버 유지",
               ids2 == EXPECTED_ORDER + ["custom-abc123"], ids2)
-        check("v6 저장본 → version 7 로 올라감", st2["version"] == 7, st2["version"])
+        check("v6 저장본 → version 8 로 올라감", st2["version"] == 8, st2["version"])
         d2 = {s["id"]: s.get("duty") for s in st2["staff"]}
         check("v6 저장본 → 전문 분야 문구 갱신", all(d2.get(k) == v for k, v in DUTY.items()),
               {k: d2.get(k) for k in DUTY})
+        t2 = {s["id"]: s.get("title") for s in st2["staff"]}
+        check("v6 저장본 → 기본 멤버 직책 갱신(키링 리서치·자동화)",
+              all(t2.get(k) == v for k, v in TITLE.items()), t2.get("keyring"))
         jay = next(s for s in st2["staff"] if s["id"] == "jay")
         seo = next(s for s in st2["staff"] if s["id"] == "seojay")
         check("v6 저장본 → 저장값(사용량) 유지",
@@ -302,6 +323,59 @@ def main():
               [s["id"] for s in st3["staff"]])
         check("v6 마이그레이션 콘솔 오류 없음", len(errs2) == 0, errs2[:3])
         ctx2.close()
+
+        # ---------- 3) v7 저장본(키링 직책이 디자인·UX) → 직책만 새 정의로 ----------
+        ctx3 = browser.new_context(viewport={"width": 1280, "height": 1000}, locale="ko-KR")
+        page3 = ctx3.new_page()
+        v7_staff = json.loads(json.dumps(V6_STAFF))
+        v7_staff += [
+            {"id": "hamamuse", "name": "쾌적뮤즈", "emoji": "🫧", "color": "#7FA7A0", "title": "UX 검수",
+             "dept": "쾌적하마 사업부", "duty": "기사님/PC관제 UX 검수", "room": "쾌적하마 사업부",
+             "presence": "online", "lastSeen": "5분 전", "todayDone": 2, "quotaUsed": 18,
+             "quotaTotal": 120, "avgResp": "20초", "note": "옛 저장본 문구", "kind": "ai"},
+            {"id": "cjymuse", "name": "최정예뮤즈", "emoji": "✏️", "color": "#C9A97C", "title": "톤 검수",
+             "dept": "최정예아카데미 교육부", "duty": "그림 가이드/톤 검수", "room": "교육부",
+             "presence": "online", "lastSeen": "6분 전", "todayDone": 1, "quotaUsed": 9,
+             "quotaTotal": 120, "avgResp": "22초", "note": "옛 저장본 문구", "kind": "ai"},
+        ]
+        state7 = {
+            "state": {"staff": v7_staff, "messages": {}, "tasks": V6_TASKS, "memos": [],
+                      "pings": {}, "lastRoom": "all", "pendingTaskDeletes": []},
+            "version": 7,
+        }
+        page3.add_init_script(
+            "localStorage.setItem('pickle-office-v1', %s);" % json.dumps(json.dumps(state7, ensure_ascii=False))
+        )
+        errs3 = []
+        page3.on("pageerror", lambda e: errs3.append(str(e)))
+        page3.goto(BASE, wait_until="networkidle")
+        page3.wait_for_timeout(1600)
+        page3.get_by_role("button", name="비서현황").first.click()
+        page3.wait_for_timeout(1000)
+
+        st7 = staff_from_storage(page3)
+        key7 = next(s for s in st7["staff"] if s["id"] == "keyring")
+        check("v7 저장본 → version 8 로 올라감", st7["version"] == 8, st7["version"])
+        check("v7 저장본 → 키링 직책 리서치·자동화", key7.get("title") == "리서치·자동화", key7.get("title"))
+        check("v7 저장본 → 키링 부서·방·전문 분야 유지",
+              key7.get("dept") == "개발실" and key7.get("room") == "개발실"
+              and key7.get("duty") == "문자·캘린더·지도·PDF/엑셀·정책 리서치",
+              (key7.get("dept"), key7.get("room"), key7.get("duty")))
+        check("v7 저장본 → 키링 저장값(사용량) 유지", key7.get("quotaUsed") == 29, key7.get("quotaUsed"))
+        p3body = page3.inner_text("body")
+        check("v7 저장본 화면에 키링 · 리서치·자동화", "리서치·자동화 · 개발실" in p3body, "")
+        check("v7 저장본 화면에 옛 직책 없음", "디자인·UX" not in p3body, "디자인·UX" in p3body)
+        shot(page3, "10_legacy_v7_keyring")
+
+        page3.reload(wait_until="networkidle")
+        page3.wait_for_timeout(1300)
+        st8 = staff_from_storage(page3)
+        key8 = next(s for s in st8["staff"] if s["id"] == "keyring")
+        check("v7 저장본 새로고침 후에도 리서치·자동화",
+              st8["version"] == 8 and key8.get("title") == "리서치·자동화",
+              (st8["version"], key8.get("title")))
+        check("v7 마이그레이션 콘솔 오류 없음", len(errs3) == 0, errs3[:3])
+        ctx3.close()
         browser.close()
 
     with open(os.path.join(OUT, "report.json"), "w") as f:
