@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/ping { staff, name?, dept? } — 멤버 한 명을 원클릭으로 호출합니다.
- * 기본 9명은 서버 목록에서 이름을 찾고, 대표님이 브라우저에서 추가한 멤버는
+ * 기본 10명은 서버 목록에서 이름을 찾고, 대표님이 브라우저에서 추가한 멤버는
  * name·dept를 함께 받아 그대로 씁니다(서버는 추가 목록을 모릅니다).
  */
 export async function POST(request: Request) {

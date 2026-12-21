@@ -103,6 +103,36 @@ export async function listMessages(room: string, after?: string): Promise<{ mess
 }
 
 /**
+ * 방의 가장 최근 메시지 limit 건을 오래된 순으로 돌려줍니다.
+ * @제미나이 응답에 앞선 대화 맥락을 붙일 때 씁니다.
+ */
+export async function listRecentRoomMessages(room: string, limit = 12): Promise<Msg[]> {
+  const cap = Math.min(Math.max(limit, 1), 100);
+  const sb = supabase();
+  if (sb) {
+    const params = new URLSearchParams({
+      room: `eq.${room}`,
+      select: "*",
+      order: "id.desc",
+      limit: String(cap),
+    });
+    try {
+      const res = await fetch(`${sb.url}/rest/v1/${sb.table}?${params.toString()}`, {
+        headers: headers(sb),
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const rows = (await res.json()) as any[];
+        return rows.map(rowToMsg).reverse();
+      }
+    } catch {
+      /* 아래 메모리 저장으로 폴백 */
+    }
+  }
+  return globalStore.__pickleOfficeMsgs!.filter((m) => m.room === room).slice(-cap).map(rowToMsg);
+}
+
+/**
  * 지정 시각 이후의 모든 방 메시지를 오래된 순으로 돌려줍니다.
  * 앱이 열려 있을 때의 실시간 폴링(/api/events)·웹 푸시 판단에 씁니다.
  */
@@ -293,6 +323,7 @@ export function roomForAssignee(staffId: string, fallback = "all"): string {
     bui: "dev",
     keyring: "dev",
     muse: "creative",
+    gemini: "creative",
   };
   return map[staffId] ?? fallback;
 }

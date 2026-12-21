@@ -21,7 +21,7 @@ const ENDPOINTS = [
   {
     method: "POST",
     path: "/api/send",
-    desc: "봇·외부 도구가 방에 글을 남깁니다. task를 함께 보내면 업무 카드가 됩니다.",
+    desc: "봇·외부 도구가 방에 글을 남깁니다. task를 함께 보내면 업무 카드가 됩니다. @제미나이를 멘션하면 서버가 Gemini API로 바로 답합니다.",
     res: `{
   "room": "all",
   "from": "bui",
@@ -121,7 +121,9 @@ export default function ApiSpecModal({ open, onClose }: { open: boolean; onClose
               {`SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 OFFICE_API_KEY=           # 선택: 설정 시 x-office-key 필요
-SUPABASE_TABLE=office_messages`}
+SUPABASE_TABLE=office_messages
+GEMINI_API_KEY=           # 선택: @제미나이 24시간 자동 응답
+GEMINI_MODEL=gemini-2.5-flash`}
             </pre>
           </div>
         </div>

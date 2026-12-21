@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
 import { API_ROOMS, addMessage, storageMode } from "@/lib/server-store";
 import { messagePushPayload, sendWebPush } from "@/lib/push-server";
-import { MsgFile } from "@/lib/data";
+import { MsgFile, ROOM_BY_ID } from "@/lib/data";
+import {
+  autoReplyAsGemini,
+  geminiConfigured,
+  geminiModel,
+  wantsGeminiReply,
+} from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
+// @제미나이 응답(최대 22초)을 기다려도 서버리스가 잘리지 않도록 여유를 둡니다.
+export const maxDuration = 30;
 
 const MAX_FILES = 6;
 const MAX_FILE_CHARS = 4_200_000; // data URL 문자열 기준(약 3MB 원본)
@@ -68,6 +76,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "empty_text" }, { status: 400 });
   }
 
+  // 원본 메시지는 @제미나이 응답 성공·실패와 무관하게 먼저 저장합니다.
   const message = await addMessage({ room, sender, text, mentions, task, files });
 
   // 새 글 → 알림을 켠 기기로 웹 푸시.
@@ -77,8 +86,50 @@ export async function POST(request: Request) {
     excludeOwners: sender === "suho" ? ["suho"] : [],
   });
 
+  // @제미나이 멘션 → PC 없이 서버에서 Gemini API 호출, from: "gemini" 답글 저장 + 푸시.
+  // from 이 "gemini" 인 글은 wantsGeminiReply 가 막므로 재귀 호출이 없습니다.
+  let gemini: {
+    configured: boolean;
+    replied: boolean;
+    model: string;
+    reason?: string;
+    id?: string;
+    push?: unknown;
+  } | null = null;
+  let reply: Awaited<ReturnType<typeof addMessage>> | undefined;
+
+  if (wantsGeminiReply({ sender, text, mentions })) {
+    try {
+      const result = await autoReplyAsGemini({
+        room,
+        roomName: ROOM_BY_ID[room]?.name ?? room,
+        sender,
+        text,
+        files,
+        currentServerId: message.serverId,
+      });
+      gemini = {
+        configured: result.configured,
+        replied: result.replied,
+        model: result.model,
+        reason: result.reason,
+        id: result.reply?.serverId,
+        push: result.push,
+      };
+      reply = result.reply;
+    } catch {
+      // 응답 생성 중 예기치 않은 오류가 나도 원본 저장 결과는 그대로 돌려줍니다.
+      gemini = {
+        configured: geminiConfigured(),
+        replied: false,
+        model: geminiModel(),
+        reason: "internal_error",
+      };
+    }
+  }
+
   return NextResponse.json(
-    { ok: true, mode: storageMode(), id: message.serverId, message, push },
+    { ok: true, mode: storageMode(), id: message.serverId, message, push, gemini, reply },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }

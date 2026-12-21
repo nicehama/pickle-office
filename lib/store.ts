@@ -92,7 +92,7 @@ const nextStep: Record<TaskStatus, TaskStatus> = {
  * 저장본(localStorage) 비서 목록을 새 기본 정의와 맞춥니다.
  * · 기본 멤버의 직책·부서·담당·안내 문구·세무 전담·부팀장 표시는 코드 정의를 따르고,
  *   사용량·상태처럼 브라우저에만 있는 값은 그대로 남깁니다.
- * · 기본 멤버가 늘어나도(예: 부팀장 서제이, 쾌적뮤즈·최정예뮤즈) 저장본에 없으면 정의 순서(팀장 → 부팀장 → 부서) 자리에 끼워 넣습니다.
+ * · 기본 멤버가 늘어나도(예: 부팀장 서제이, 쾌적뮤즈·최정예뮤즈, 제미나이) 저장본에 없으면 정의 순서(팀장 → 부팀장 → 부서) 자리에 끼워 넣습니다.
  * · 대표님이 직접 추가한 멤버(custom)는 뒤에 그대로 둡니다.
  */
 export function reconcileStaff(saved: any[] | undefined): Staff[] {
@@ -111,6 +111,7 @@ export function reconcileStaff(saved: any[] | undefined): Staff[] {
       note: base.note,
       taxLead: base.taxLead,
       deputy: base.deputy,
+      autoReply: base.autoReply,
     };
   });
   const byId = new Map(list.map((s) => [s.id, s]));
@@ -169,7 +170,7 @@ export const useOffice = create<OfficeState>()(
               (s) =>
                 `${s.id}|${s.title}|${s.dept}|${s.duty}|${s.note}|${s.emoji}|${s.logo ?? ""}|${
                   s.taxLead ? 1 : 0
-                }|${s.deputy ? 1 : 0}`,
+                }|${s.deputy ? 1 : 0}|${s.autoReply ? 1 : 0}`,
             )
             .join("~");
         if (signature(current) !== signature(next)) set({ staff: next });
@@ -256,6 +257,8 @@ export const useOffice = create<OfficeState>()(
             .then((r) => r.json())
             .then((d) => {
               if (d?.ok && d.id) get().setServerId(input.room, id, String(d.id));
+              // @제미나이처럼 서버가 바로 답한 글이 응답에 함께 오면 지연 없이 채팅에 붙입니다.
+              if (d?.reply?.serverId) get().mergeServerMessages(input.room, [d.reply]);
             })
             .catch(() => {
               /* 오프라인이어도 브라우저 저장은 유지됩니다 */
@@ -397,7 +400,7 @@ export const useOffice = create<OfficeState>()(
     }),
     {
       name: "pickle-office-v1",
-      version: 8,
+      version: 9,
       skipHydration: true,
       migrate: (persisted: any) => {
         // v1(비서 5명)에는 staff가 없고, v2 이전 저장본에는 공식 로고·서버 동기화 표시가 없습니다.
@@ -410,6 +413,8 @@ export const useOffice = create<OfficeState>()(
         //     전문 분야(담당) 문구를 새 정의로 바꿉니다.
         // v8: 키링의 직책을 디자인·UX → 리서치·자동화로 바꿉니다(부서·방·전문 분야는 유지).
         //     기본 멤버의 직책은 코드 정의를 따르므로 저장본도 새 직책으로 갱신됩니다.
+        // v9: Gemini API 기반 AI 직원 제미나이(콘텐츠·기획실 · 자료분석·기획 · 24시간 서버 자동 응답)를
+        //     기본 멤버로 추가합니다. 저장본에 없으면 콘텐츠·기획실 자리(맨 끝)에 합쳐집니다.
         const staff = reconcileStaff(persisted?.staff);
         const tasks = (persisted?.tasks?.length ? persisted.tasks : SEED_TASKS).map((t: any) => ({
           ...t,

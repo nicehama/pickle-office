@@ -193,9 +193,14 @@ export default function StaffStatus({
                       {s.title} · {s.dept}
                     </span>
                     <Chip tone={s.kind === "ai" ? "sage" : "sky"}>{s.kind === "ai" ? "AI" : "직원"}</Chip>
+                    {s.autoReply ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#EEF0FF] px-1.5 py-[1px] text-[9.5px] font-bold text-[#5563C1]">
+                        ⚡ 24시간 자동 응답
+                      </span>
+                    ) : null}
                   </p>
                   <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted">{s.note}</p>
-                  <p className="mt-1 truncate text-[11px] font-semibold text-ink/75" title={s.duty}>
+                  <p className="mt-1 text-[11px] font-semibold leading-snug text-ink/75" title={s.duty}>
                     <span className="text-muted">전문 분야</span> · {s.duty}
                   </p>
                 </div>

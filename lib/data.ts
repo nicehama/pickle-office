@@ -24,6 +24,8 @@ export interface Staff {
   taxLead?: boolean;
   /** 팀장 바로 아래 부팀장 — 조직도에서 팀장 다음 줄에 따로 그립니다. */
   deputy?: boolean;
+  /** 서버(/api/send)에서 24시간 자동 응답하는 AI — 멘션되면 Gemini API로 바로 답합니다. */
+  autoReply?: boolean;
   /** 실제 브랜드 로고 이미지(public 기준 경로). 있으면 이모지 대신 로고를 그립니다. */
   logo?: string;
   /** 대표님이 직접 추가한 멤버 */
@@ -197,9 +199,28 @@ export const STAFF: Staff[] = [
     note: "UI/UX와 고령자 친화 동선, 아이콘·시각 디자인을 맡고, 회의실 아이디어를 한 장으로 정리합니다.",
     kind: "ai",
   },
+  {
+    id: "gemini",
+    name: "제미나이",
+    emoji: "✨",
+    color: "#6C7BD6",
+    title: "자료분석·기획",
+    dept: "콘텐츠·기획실",
+    duty: "사진·긴 자료 분석 · 문구·기획 초안 · 빠른 브레인스토밍",
+    room: "콘텐츠·기획실",
+    presence: "online",
+    lastSeen: "방금 전",
+    todayDone: 0,
+    quotaUsed: 0,
+    quotaTotal: 120,
+    avgResp: "—",
+    note: "사진·긴 자료를 읽어 핵심을 정리하고, 문구·기획 초안과 아이디어를 빠르게 뽑습니다. 멘션(@제미나이)하면 PC를 켜 두지 않아도 서버에서 24시간 바로 답합니다.",
+    kind: "ai",
+    autoReply: true,
+  },
 ];
 
-/** 기본 9명(팀장 → 부팀장 → 부서) — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
+/** 기본 10명(팀장 → 부팀장 → 부서) — 대표님이 추가한 멤버는 store에서 이 목록 뒤에 붙습니다. */
 export const BASE_STAFF: Staff[] = STAFF;
 
 export const STAFF_BY_ID = Object.fromEntries(STAFF.map((s) => [s.id, s])) as Record<string, Staff>;
@@ -281,7 +302,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "🏛",
     desc: "비서·직원이 모두 모이는 본부 회의실",
-    members: ["jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse"],
+    members: ["jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse", "gemini"],
     urgent: 1,
   },
   {
@@ -298,7 +319,7 @@ export const ROOMS: Room[] = [
     category: "exec",
     emoji: "☕",
     desc: "잡담과 아이디어, 잠깐의 휴식",
-    members: ["jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse"],
+    members: ["jay", "seojay", "nicehama", "hamamuse", "cjy", "cjymuse", "bui", "keyring", "muse", "gemini"],
   },
   {
     id: "studio",
@@ -367,7 +388,7 @@ export const ROOMS: Room[] = [
     category: "creative",
     emoji: "🎨",
     desc: "브랜드 문구·디자인 시안·콘텐츠 기획",
-    members: ["jay", "muse", "keyring"],
+    members: ["jay", "muse", "keyring", "gemini"],
     urgent: 1,
   },
   {
@@ -911,7 +932,7 @@ export const SPACES: Space[] = [
     x: 24,
     y: 62,
     accent: "#C98B97",
-    desc: "아홉 명이 둥글게 모여 앉는 본부 회의실입니다. 부서 간 일정과 검수 결과를 여기서 맞춥니다.",
+    desc: "열 명이 둥글게 모여 앉는 본부 회의실입니다. 부서 간 일정과 검수 결과를 여기서 맞춥니다.",
     occupants: [
       { label: "쾌적하마 · 발표", staffId: "nicehama" },
       { label: "뮤즈 · 시안 공유", staffId: "muse" },
@@ -937,6 +958,7 @@ export const SPACES: Space[] = [
       { label: "최정예뮤즈 · 톤 검수", staffId: "cjymuse" },
       { label: "쾌적뮤즈 · UX 검수", staffId: "hamamuse" },
       { label: "뮤즈 · 크리에이티브 실장", staffId: "muse" },
+      { label: "제미나이 · 자료분석·기획", staffId: "gemini" },
     ],
     actions: [
       { label: "부서 방 열기", tab: "meeting", room: "dev" },

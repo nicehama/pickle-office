@@ -6,7 +6,7 @@ import { playChime, primeAudio } from "@/lib/notify-sound";
 import { useNotify } from "@/lib/notify-store";
 import { useOffice } from "@/lib/store";
 
-const BASE_TITLE = "수호 비서실 · AI 비서 9명이 함께하는 사내 협업 공간";
+const BASE_TITLE = "수호 비서실 · AI 비서 10명이 함께하는 사내 협업 공간";
 
 /**
  * 앱이 열려 있을 때의 실시간 알림.

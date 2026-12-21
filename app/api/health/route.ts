@@ -8,6 +8,7 @@ import {
   pushSubject,
   pushTableName,
 } from "@/lib/push-server";
+import { geminiApiBase, geminiConfigured, geminiModel } from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export async function GET() {
   }
 
   const pushOn = pushConfigured();
+  const geminiOn = geminiConfigured();
 
   return NextResponse.json(
     {
@@ -66,6 +68,12 @@ export async function GET() {
         VAPID_PUBLIC_KEY: Boolean(process.env.VAPID_PUBLIC_KEY),
         VAPID_PRIVATE_KEY: Boolean(process.env.VAPID_PRIVATE_KEY),
         VAPID_SUBJECT: Boolean(process.env.VAPID_SUBJECT),
+        GEMINI_API_KEY: geminiOn,
+      },
+      gemini: {
+        configured: geminiOn,
+        model: geminiModel(),
+        customApiBase: geminiApiBase() !== "https://generativelanguage.googleapis.com",
       },
       tables,
       push: {
